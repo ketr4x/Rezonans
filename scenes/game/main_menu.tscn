@@ -1,9 +1,9 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene format=3 uid="uid://citis04pis3ve"]
 
-[ext_resource type="Script" path="res://scripts/game/main_menu.gd" id="1_main_menu"]
-[ext_resource type="Texture2D" path="res://assets/art/main_menu_sheet.png" id="2_sheet"]
-[ext_resource type="AudioStream" path="res://assets/audio/ui_move.wav" id="3_ui_move"]
-[ext_resource type="AudioStream" path="res://assets/audio/ui_select.wav" id="4_ui_select"]
+[ext_resource type="Script" uid="uid://br1tebw8jo3ia" path="res://scripts/game/main_menu.gd" id="1_main_menu"]
+[ext_resource type="Texture2D" uid="uid://vae3khtrglf1" path="res://assets/art/main_menu_sheet.png" id="2_sheet"]
+[ext_resource type="AudioStream" uid="uid://o4i2l4eu1fov" path="res://assets/audio/ui_move.wav" id="3_ui_move"]
+[ext_resource type="AudioStream" uid="uid://u3jiiakogla" path="res://assets/audio/ui_select.wav" id="4_ui_select"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_idle_0"]
 atlas = ExtResource("2_sheet")
@@ -117,7 +117,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_idle_10")
 }],
-"loop": true,
+"loop": 1,
 "name": &"idle",
 "speed": 4.0
 }, {
@@ -146,12 +146,12 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_outro_7")
 }],
-"loop": false,
+"loop": 0,
 "name": &"outro",
 "speed": 6.0
 }]
 
-[node name="MainMenu" type="Control"]
+[node name="MainMenu" type="Control" unique_id=1968500928]
 clip_contents = true
 layout_mode = 3
 anchors_preset = 15
@@ -162,25 +162,24 @@ grow_vertical = 2
 mouse_filter = 1
 script = ExtResource("1_main_menu")
 
-[node name="BackgroundSprite" type="AnimatedSprite2D" parent="."]
+[node name="BackgroundSprite" type="AnimatedSprite2D" parent="." unique_id=450144777]
 texture_filter = 1
 sprite_frames = SubResource("SpriteFrames_main_menu")
 animation = &"idle"
 centered = false
 
-[node name="MoonHalo" type="Sprite2D" parent="BackgroundSprite"]
-position = Vector2(117, 17)
+[node name="MoonHalo" type="Sprite2D" parent="BackgroundSprite" unique_id=1386159215]
 modulate = Color(0.98, 0.99, 1, 0.42)
+position = Vector2(117, 17)
 scale = Vector2(0.38, 0.38)
 
-[node name="MoonLight" type="PointLight2D" parent="BackgroundSprite"]
+[node name="MoonLight" type="PointLight2D" parent="BackgroundSprite" unique_id=566368858]
 position = Vector2(117, 17)
 color = Color(0.97, 0.99, 1, 1)
 energy = 0.88
 texture_scale = 0.65
-range_item_cull_mask = 1
 
-[node name="WindStreaks" type="CPUParticles2D" parent="."]
+[node name="WindStreaks" type="CPUParticles2D" parent="." unique_id=1476963285]
 texture_filter = 1
 position = Vector2(640, 360)
 amount = 6
@@ -195,11 +194,10 @@ spread = 8.0
 gravity = Vector2(-8, 3)
 initial_velocity_min = 95.0
 initial_velocity_max = 155.0
-scale_amount_min = 1.0
 scale_amount_max = 1.5
 color = Color(0.78, 0.92, 0.96, 0.16)
 
-[node name="WindDust" type="CPUParticles2D" parent="."]
+[node name="WindDust" type="CPUParticles2D" parent="." unique_id=618846550]
 texture_filter = 1
 position = Vector2(640, 360)
 amount = 12
@@ -220,7 +218,7 @@ scale_amount_min = 1.5
 scale_amount_max = 2.5
 color = Color(0.86, 0.94, 0.96, 0.22)
 
-[node name="MenuOverlay" type="Control" parent="."]
+[node name="MenuOverlay" type="Control" parent="." unique_id=1107157472]
 light_mask = 2
 layout_mode = 1
 anchors_preset = 15
@@ -230,157 +228,157 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="MenuItems" type="VBoxContainer" parent="MenuOverlay"]
+[node name="MenuItems" type="VBoxContainer" parent="MenuOverlay" unique_id=460288545]
 layout_mode = 0
 offset_left = 72.0
 offset_top = 342.0
 offset_right = 1200.0
 offset_bottom = 602.0
-theme_override_constants/separation = 12
 mouse_filter = 2
+theme_override_constants/separation = 12
 
-[node name="PlayOption" type="HBoxContainer" parent="MenuOverlay/MenuItems"]
+[node name="PlayOption" type="HBoxContainer" parent="MenuOverlay/MenuItems" unique_id=1633447840]
 layout_mode = 2
 mouse_filter = 0
 mouse_default_cursor_shape = 2
 theme_override_constants/separation = 12
 
-[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/PlayOption"]
+[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/PlayOption" unique_id=1773554638]
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.960784, 0.960784, 1)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 text = ">"
 
-[node name="Text" type="Label" parent="MenuOverlay/MenuItems/PlayOption"]
+[node name="Text" type="Label" parent="MenuOverlay/MenuItems/PlayOption" unique_id=1940610722]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.960784, 0.960784, 1)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 text = "PLAY"
 
-[node name="OnlineOption" type="HBoxContainer" parent="MenuOverlay/MenuItems"]
+[node name="OnlineOption" type="HBoxContainer" parent="MenuOverlay/MenuItems" unique_id=419163200]
 layout_mode = 2
 mouse_filter = 0
 mouse_default_cursor_shape = 2
 theme_override_constants/separation = 12
 
-[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/OnlineOption"]
+[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/OnlineOption" unique_id=1734690901]
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74902, 0.74902, 0.74902, 0.92)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 
-[node name="Text" type="Label" parent="MenuOverlay/MenuItems/OnlineOption"]
+[node name="Text" type="Label" parent="MenuOverlay/MenuItems/OnlineOption" unique_id=1865664671]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74902, 0.74902, 0.74902, 0.92)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 text = "ONLINE"
 
-[node name="SettingsOption" type="HBoxContainer" parent="MenuOverlay/MenuItems"]
+[node name="SettingsOption" type="HBoxContainer" parent="MenuOverlay/MenuItems" unique_id=1497425418]
 layout_mode = 2
 mouse_filter = 0
 mouse_default_cursor_shape = 2
 theme_override_constants/separation = 12
 
-[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/SettingsOption"]
+[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/SettingsOption" unique_id=770354844]
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74902, 0.74902, 0.74902, 0.92)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 
-[node name="Text" type="Label" parent="MenuOverlay/MenuItems/SettingsOption"]
+[node name="Text" type="Label" parent="MenuOverlay/MenuItems/SettingsOption" unique_id=2094571082]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74902, 0.74902, 0.74902, 0.92)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 text = "SETTINGS"
 
-[node name="QuitOption" type="HBoxContainer" parent="MenuOverlay/MenuItems"]
+[node name="QuitOption" type="HBoxContainer" parent="MenuOverlay/MenuItems" unique_id=575498644]
 layout_mode = 2
 mouse_filter = 0
 mouse_default_cursor_shape = 2
 theme_override_constants/separation = 12
 
-[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/QuitOption"]
+[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/QuitOption" unique_id=1392342764]
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74902, 0.74902, 0.74902, 0.92)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 
-[node name="Text" type="Label" parent="MenuOverlay/MenuItems/QuitOption"]
+[node name="Text" type="Label" parent="MenuOverlay/MenuItems/QuitOption" unique_id=1814322985]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74902, 0.74902, 0.74902, 0.92)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 text = "QUIT"
 
-[node name="ExtraOption" type="HBoxContainer" parent="MenuOverlay/MenuItems"]
+[node name="ExtraOption" type="HBoxContainer" parent="MenuOverlay/MenuItems" unique_id=1325244387]
 visible = false
 layout_mode = 2
 mouse_filter = 0
 mouse_default_cursor_shape = 2
 theme_override_constants/separation = 12
 
-[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/ExtraOption"]
+[node name="Cursor" type="Label" parent="MenuOverlay/MenuItems/ExtraOption" unique_id=1404715693]
 custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74902, 0.74902, 0.74902, 0.92)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 
-[node name="Text" type="Label" parent="MenuOverlay/MenuItems/ExtraOption"]
+[node name="Text" type="Label" parent="MenuOverlay/MenuItems/ExtraOption" unique_id=1258544310]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.74902, 0.74902, 0.74902, 0.92)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 3
 theme_override_constants/shadow_offset_y = 3
+theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 42
 
-[node name="Prompt" type="Label" parent="MenuOverlay"]
+[node name="Prompt" type="Label" parent="MenuOverlay" unique_id=1611922904]
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
@@ -393,16 +391,16 @@ offset_bottom = -56.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.960784, 0.960784, 0.960784, 1)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 4
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 24
 text = "ARROWS / W S  SELECT      ENTER / SPACE  CONFIRM"
 horizontal_alignment = 1
 
-[node name="Hint" type="Label" parent="MenuOverlay"]
+[node name="Hint" type="Label" parent="MenuOverlay" unique_id=831963473]
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
@@ -415,16 +413,16 @@ offset_bottom = -20.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.960784, 0.960784, 0.960784, 1)
-theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_colors/font_shadow_color = Color(0.101961, 0.101961, 0.101961, 1)
-theme_override_constants/outline_size = 4
+theme_override_colors/font_outline_color = Color(0.101961, 0.101961, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
+theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 22
 text = "ECHO RACE"
 horizontal_alignment = 1
 
-[node name="RoomCodeInput" type="LineEdit" parent="MenuOverlay"]
+[node name="RoomCodeInput" type="LineEdit" parent="MenuOverlay" unique_id=133139606]
 visible = false
 layout_mode = 1
 anchors_preset = 12
@@ -442,14 +440,16 @@ theme_override_colors/font_placeholder_color = Color(0.74902, 0.74902, 0.74902, 
 theme_override_colors/caret_color = Color(0.960784, 0.960784, 0.960784, 1)
 theme_override_font_sizes/font_size = 28
 placeholder_text = "ROOM CODE"
-max_length = 32
 alignment = 1
+max_length = 32
 
-[node name="UIMove" type="AudioStreamPlayer" parent="."]
+[node name="UIMove" type="AudioStreamPlayer" parent="." unique_id=1389751692]
 stream = ExtResource("3_ui_move")
 volume_db = -10.0
 
-[node name="UISelect" type="AudioStreamPlayer" parent="."]
+[node name="UISelect" type="AudioStreamPlayer" parent="." unique_id=2021642523]
 stream = ExtResource("4_ui_select")
 volume_db = -8.0
 
+[node name="MenuMusic" type="AudioStreamPlayer" parent="." unique_id=488927876]
+volume_db = -8.0
