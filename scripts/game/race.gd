@@ -845,6 +845,7 @@ func _on_room_code_ready(room_code: String) -> void:
 
 func _on_online_match_configured(player_slot: int, seed: int) -> void:
 	_set_race_state(RaceState.STARTING)
+	_title_panel.fade_out_music()
 	_title_panel.visible = false
 	_result_panel.visible = false
 	_player_one_label.text = _online_match.local_display_name

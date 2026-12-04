@@ -10,8 +10,12 @@ signal room_code_submitted(room_code: String)
 const FRAME_SIZE := Vector2(144.0, 96.0)
 const ANIM_IDLE := &"idle"
 const ANIM_OUTRO := &"outro"
+const MENU_THEME_PATH := "res://assets/audio/menutheme.wav"
 const SELECTED_COLOR := Color(0.960784, 0.960784, 0.960784, 1.0)
 const UNSELECTED_COLOR := Color(0.74902, 0.74902, 0.74902, 0.92)
+
+@export_range(-40.0, 6.0, 0.5) var menu_music_volume_db: float = -8.0
+@export_range(0.1, 3.0, 0.05) var menu_music_fade_duration: float = 1.2
 
 @onready var _background_sprite: AnimatedSprite2D = $BackgroundSprite
 @onready var _moon_halo: Sprite2D = get_node_or_null("BackgroundSprite/MoonHalo") as Sprite2D
@@ -46,18 +50,26 @@ const UNSELECTED_COLOR := Color(0.74902, 0.74902, 0.74902, 0.92)
 ]
 @onready var _ui_move: AudioStreamPlayer = get_node_or_null("UIMove") as AudioStreamPlayer
 @onready var _ui_select: AudioStreamPlayer = get_node_or_null("UISelect") as AudioStreamPlayer
+@onready var _menu_music: AudioStreamPlayer = get_node_or_null("MenuMusic") as AudioStreamPlayer
 
 var _selected_index: int = 0
 var _is_playing_outro: bool = false
 var _allow_horizontal_adjust: bool = false
 var _option_texts: Array[String] = []
 var _moon_pulse_time: float = 0.0
+var _music_fade_tween: Tween
+var _is_fading_out_music: bool = false
 
 
 func _ready() -> void:
 	resized.connect(_update_background_layout)
+	visibility_changed.connect(_on_visibility_changed)
 	_background_sprite.animation_finished.connect(_on_background_animation_finished)
 	_room_code_input.text_submitted.connect(_on_room_code_text_submitted)
+	if _menu_music != null:
+		_menu_music.volume_db = menu_music_volume_db
+		_menu_music.finished.connect(_on_menu_music_finished)
+	_ensure_menu_music_stream()
 	for index in _option_rows.size():
 		var row := _option_rows[index]
 		row.mouse_entered.connect(_on_option_mouse_entered.bind(index))
@@ -66,6 +78,10 @@ func _ready() -> void:
 	_setup_moon_light()
 	_update_background_layout()
 	reset_to_idle()
+
+
+func _exit_tree() -> void:
+	stop_menu_music()
 
 
 func _process(delta: float) -> void:
@@ -131,6 +147,7 @@ func reset_to_idle() -> void:
 	_set_footer(tr("MENU_MAIN_PROMPT"), tr("MENU_MAIN_HINT"))
 	_menu_overlay.visible = true
 	_background_sprite.play(ANIM_IDLE)
+	play_menu_music()
 
 
 func play_outro() -> void:
@@ -139,6 +156,54 @@ func play_outro() -> void:
 	_is_playing_outro = true
 	_menu_overlay.visible = false
 	_background_sprite.play(ANIM_OUTRO)
+	fade_out_music()
+
+
+func play_menu_music() -> void:
+	_ensure_menu_music_stream()
+	if _menu_music == null or _menu_music.stream == null or not is_visible_in_tree():
+		return
+	_cancel_music_fade()
+	_is_fading_out_music = false
+	_menu_music.volume_db = menu_music_volume_db
+	if not _menu_music.playing:
+		_menu_music.play()
+
+
+func fade_out_music(duration: float = -1.0) -> void:
+	if _menu_music == null or not _menu_music.playing:
+		_is_fading_out_music = false
+		return
+	if _is_fading_out_music:
+		return
+	_cancel_music_fade()
+	_is_fading_out_music = true
+	var fade_time := menu_music_fade_duration if duration < 0.0 else maxf(0.05, duration)
+	var start_linear := db_to_linear(_menu_music.volume_db)
+	_music_fade_tween = create_tween()
+	_music_fade_tween.tween_method(
+		_set_menu_music_linear_volume,
+		start_linear,
+		0.0001,
+		fade_time,
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_music_fade_tween.tween_callback(_on_music_fade_completed)
+
+
+func stop_menu_music() -> void:
+	_cancel_music_fade()
+	_is_fading_out_music = false
+	if _menu_music != null:
+		_menu_music.stop()
+		_menu_music.volume_db = menu_music_volume_db
+
+
+func is_menu_music_playing() -> bool:
+	return _menu_music != null and _menu_music.playing
+
+
+func is_fading_out_music() -> bool:
+	return _is_fading_out_music
 
 
 func is_playing_outro() -> bool:
@@ -343,6 +408,49 @@ func _on_option_gui_input(event: InputEvent, index: int) -> void:
 func _on_room_code_text_submitted(room_code: String) -> void:
 	_play_ui_select()
 	room_code_submitted.emit(room_code)
+
+
+func _ensure_menu_music_stream() -> void:
+	if _menu_music == null or _menu_music.stream != null:
+		return
+	if ResourceLoader.exists(MENU_THEME_PATH):
+		var loaded_stream := ResourceLoader.load(MENU_THEME_PATH) as AudioStream
+		if loaded_stream != null:
+			_menu_music.stream = loaded_stream
+
+
+func _set_menu_music_linear_volume(linear_gain: float) -> void:
+	if _menu_music != null:
+		_menu_music.volume_db = linear_to_db(maxf(linear_gain, 0.0001))
+
+
+func _cancel_music_fade() -> void:
+	if _music_fade_tween != null and _music_fade_tween.is_valid():
+		_music_fade_tween.kill()
+	_music_fade_tween = null
+
+
+func _on_music_fade_completed() -> void:
+	_music_fade_tween = null
+	_is_fading_out_music = false
+	if _menu_music != null:
+		_menu_music.stop()
+		_menu_music.volume_db = menu_music_volume_db
+
+
+func _on_menu_music_finished() -> void:
+	if _menu_music == null or _menu_music.stream == null:
+		return
+	if is_visible_in_tree() and not _is_playing_outro and not _is_fading_out_music:
+		_menu_music.play()
+
+
+func _on_visibility_changed() -> void:
+	if is_visible_in_tree():
+		if not _is_playing_outro and not _is_fading_out_music:
+			play_menu_music()
+	elif _menu_music != null and _menu_music.playing and not _is_fading_out_music:
+		fade_out_music()
 
 
 func _on_background_animation_finished() -> void:

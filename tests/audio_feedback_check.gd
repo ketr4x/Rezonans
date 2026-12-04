@@ -42,8 +42,29 @@ func _initialize() -> void:
 
 	var ui_move := menu.get_node_or_null("UIMove") as AudioStreamPlayer
 	var ui_select := menu.get_node_or_null("UISelect") as AudioStreamPlayer
+	var menu_music := menu.get_node_or_null("MenuMusic") as AudioStreamPlayer
 	assert(ui_move != null and ui_move.stream != null, "MainMenu missing UIMove player")
 	assert(ui_select != null and ui_select.stream != null, "MainMenu missing UISelect player")
+	assert(menu_music != null, "MainMenu missing MenuMusic player")
+
+	if menu_music.stream == null:
+		var test_stream := AudioStreamWAV.new()
+		test_stream.format = AudioStreamWAV.FORMAT_8_BITS
+		test_stream.mix_rate = 22050
+		var pcm := PackedByteArray()
+		pcm.resize(22050)
+		test_stream.data = pcm
+		menu_music.stream = test_stream
+	menu.menu_music_fade_duration = 0.1
+	menu.play_menu_music()
+	assert(menu.is_menu_music_playing(), "MenuMusic should play when MainMenu is open")
+	menu.play_outro()
+	assert(menu.is_fading_out_music(), "MenuMusic should fade out on outro")
+	await create_timer(0.2).timeout
+	assert(not menu.is_fading_out_music(), "MenuMusic fade should complete")
+	assert(not menu.is_menu_music_playing(), "MenuMusic should stop after fade out")
+	assert(is_equal_approx(menu_music.volume_db, menu.menu_music_volume_db), "MenuMusic volume should reset after fade")
+	menu.reset_to_idle()
 
 	menu._play_ui_move()
 	menu._play_ui_select()
