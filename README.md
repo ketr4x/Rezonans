@@ -1,53 +1,157 @@
 # Rezonans
 
-[![Itch.io](https://img.shields.io/badge/itch.io-Zagraj%20teraz-orange?style=flat-square&logo=itch.io)](https://ketraxpl.itch.io/rezonans)
+[![Play on itch.io](https://img.shields.io/badge/itch.io-Play%20Now-orange?style=flat-square&logo=itch.io)](https://ketraxpl.itch.io/rezonans)
 
-**Dwuosobowa, konkurencyjna gra platformowa typu sidescroller bazująca na mechanice odbijania fal dźwiękowych.**
+[English](#english) | [Polski](#polski)
 
-## Sterowanie / Controls
+---
 
-| Akcja / Action | Gracz 1 / Player 1 (góra) | Gracz 2 / Player 2 (dół) |
+## English
+
+**Rezonans** is a fast-paced parkour racing platformer built in Godot 4.7 around echolocation and bouncing sound waves. Race through dark, procedurally generated caves solo, locally in split-screen, or online, using sound to light the path ahead, break shortcuts, and gain speed.
+
+### Game Modes
+
+* **Singleplayer** - Full-screen time trial on a seeded course with support for both control schemes at once (WASD and Arrow keys) and global leaderboard submission.
+* **Local Two-Player** - Horizontal split-screen race on one keyboard. Both players run the exact same generated course side by side.
+* **Online Multiplayer** - Two-player split-screen races powered by GD-Sync:
+  * **Quick Match** - Automatically joins an open public room or creates one if none is available.
+  * **With Friend** - Private two-player races via a shareable room code, with mutual rematch support.
+* **Global Leaderboard** - Submit your finish time with a nickname after any singleplayer, local, or online race and view the top 15 fastest runs.
+
+### Controls
+
+| Action | Player 1 (top) | Player 2 (bottom) |
+| :--- | :--- | :--- |
+| **Move (Left / Right)** | `A` / `D` | `←` / `→` |
+| **Jump** | `W` or `Space` | `↑` |
+| **Acoustic Trampoline (Mid-air Boost)** | `Q` | `/` |
+| **Slide** | `S` | `↓` |
+| **Scream (Echo Pulse)** | `E` | Right `Shift` / Right `Ctrl` |
+
+#### General Keys
+
+* `Esc` - Pause during a race / go back in menus
+* `R` - Restart / rematch on the same course (or request rematch online)
+* `N` - Generate a new random course (singleplayer & local)
+* `M` - Return to main menu (from pause)
+* Arrow keys or `W` / `S` - Menu navigation
+* `Enter` or `Space` - Confirm
+
+> **Note:** In online matches, you use Player 1 controls. In singleplayer, both control layouts (WASD and Arrow keys) work simultaneously.
+
+### Gameplay Mechanics
+
+* **Echolocation & Sound Waves:** Cave obstacles start hidden in darkness and slow you down if you run into them unlit. Running, jumping, and landing emit short-range pulses, while **Scream** (`E` / Right `Shift` / Right `Ctrl`) sends out a strong, multi-bounce wave that lights up the cave ahead and grants a speed and jump boost (on a short cooldown).
+* **Parkour Movement:** Chain slides (`S` / `↓`), wall slides, and wall jumps to climb vertical shafts and keep momentum through tight passages.
+* **Acoustic Trampoline (`Q` / `/`):** Fires a downward sonic pulse in mid-air, launching you upward with a flip.
+* **Breakable Walls:** Cracked stone barriers hiding shortcuts. Normal sound pulses only highlight them; only a **Scream** shatters them.
+* **Noise Foam:** Dark, porous terrain that absorbs sound waves instead of reflecting them.
+* **Yellow Obstacle Blocks:** Indestructible semi-transparent yellow blocks placed along traversal routes. Hidden until revealed by a flash on contact or immediately by a **Scream**.
+
+### Settings & Visuals
+
+* In-game **Settings** menu (available from both the main menu and pause menu) with automatic saving:
+  * **Language:** English (default) / Polish (`Polski`)
+  * **Master Volume**
+  * **CRT Filter** toggle
+  * **Fullscreen** toggle
+
+### Play & Run Locally
+
+* **Play in browser or download for Windows:** [Rezonans on itch.io](https://ketraxpl.itch.io/rezonans) (Web & Windows builds are also published via GitHub Releases).
+
+#### Running from Source
+
+1. Clone the repository.
+2. *(Optional, for online play & global leaderboard)* Place your GD-Sync config file at `addons/GD-Sync/keys.cfg`.
+3. Open the project in **Godot 4.7** (GL Compatibility renderer) and run `scenes/game/race.tscn`.
+
+#### Build & Test Scripts
+
+```bash
+# Run headless Godot test suite
+./scripts/run_tests.sh
+
+# Export Windows Desktop build (build/windows/Rezonans.exe)
+./scripts/build_windows.sh
+
+# Export Web build (build/web/index.html)
+./scripts/build_web.sh
+```
+
+---
+
+## Polski
+
+**Rezonans** to dynamiczna gra platformowo-wyścigowa stworzona w Godot 4.7, oparta na echolokacji i odbijających się falach dźwiękowych. Ścigaj się przez ciemne, proceduralnie generowane jaskinie solo, lokalnie na podzielonym ekranie albo online, używając dźwięku do oświetlania przeszkód, przebijania skrótów i nabierania prędkości.
+
+### Tryby gry
+
+* **Jeden gracz** - Próba czasowa na pełnym ekranie na losowanej trasie, ze wsparciem obu układów sterowania naraz (WASD i strzałek) oraz zapisem wyniku w globalnym rankingu.
+* **Dwóch graczy (lokalnie)** - Wyścig na podzielonym w poziomie ekranie na jednej klawiaturze. Obaj gracze biegną po identycznej wygenerowanej trasie.
+* **Gra online** - Wyścigi dla dwóch osób na podzielonym ekranie oparte na GD-Sync:
+  * **Szybki mecz** - Automatycznie dołącza do otwartego pokoju publicznego albo tworzy nowy.
+  * **Ze znajomym** - Prywatny wyścig dla dwóch graczy z kodem pokoju i możliwością rewanżu.
+* **Globalny ranking** - Po ukończeniu wyścigu w dowolnym trybie możesz wpisać swój nick, zapisać czas przejścia i zobaczyć listę 15 najszybszych wyników.
+
+### Sterowanie
+
+| Akcja | Gracz 1 (góra) | Gracz 2 (dół) |
 | :--- | :--- | :--- |
 | **Ruch (lewo / prawo)** | `A` / `D` | `←` / `→` |
-| **Skok / Jump** | `Space` lub `W` | `↑` |
-| **Akustyczna trampolina (Double Jump)** | `Q` | `/` |
-| **Wślizg / Slide** | `S` | `↓` |
-| **Krzyk / Scream** | `E` | prawy `Shift` / prawy `Ctrl` |
+| **Skok** | `W` lub `Spacja` | `↑` |
+| **Akustyczna trampolina (skok w powietrzu)** | `Q` | `/` |
+| **Wślizg** | `S` | `↓` |
+| **Krzyk (impuls echa)** | `E` | prawy `Shift` / prawy `Ctrl` |
 
-### Pozostałe klawisze:
-* `Esc` – Pauza (w menu: cofnięcie o krok)
-* `R` lub `N` – Nowa trasa (tylko w grze lokalnej / jednoosobowej)
-* Strzałki lub `W` / `S` – Wybór w menu
-* `Enter` lub `Space` – Zatwierdzenie
+#### Pozostałe klawisze
 
-> **Uwaga:** W grze online sterujesz swoją postacią dokładnie tak, jak Gracz 1. W trybie jednoosobowym możesz korzystać równocześnie z obu układów sterowania (WASD lub Strzałki).
+* `Esc` - Pauza podczas wyścigu / cofnięcie w menu
+* `R` - Powtórzenie tej samej trasy / rewanż (w grze online: prośba o rewanż)
+* `N` - Wygenerowanie nowej trasy (tryb jednoosobowy i lokalny)
+* `M` - Powrót do menu głównego (z ekranu pauzy)
+* Strzałki lub `W` / `S` - Nawigacja po menu
+* `Enter` lub `Spacja` - Zatwierdzenie
 
----
+> **Uwaga:** W grze online sterujesz jak Gracz 1. W trybie jednoosobowym działają jednocześnie oba układy sterowania (WASD oraz strzałki).
 
-## Jak się gra?
+### Mechaniki rozgrywki
 
-* **Fale dźwięku:** Im głośniej, tym dalej widać. Bieg, skoki i lądowanie generują ciche fale, natomiast użycie krzyku uwalnia najsilniejszą falę.
-* **Akustyczna trampolina (`Q` / `/`):** Skok w powietrzu wysyła impuls dźwiękowy w dół, wyrzucając postać wysoko w górę z obrotem.
-* **Skok ze ściany:** Przy ścianie możesz się po niej zsuwać i odbijać, co pozwala docierać na wysokie wieże i platformy.
-* **Odbita fala:** Zapewnia chwilowe przyspieszenie. Pamiętaj, że krzyk posiada czas odnowienia (cooldown), więc używaj go strategicznie.
-* **Kruche ściany:** Możesz je rozbić wyłącznie za pomocą krzyku. Zwykłe fale jedynie je podświetlają, ale ich nie niszczą (często stanowią ukryte skróty).
-* **Żółte bloki przeszkód:** Niezniszczalne bloki w półprzezroczystym żółtym kolorze. Odsłaniają się rozbłyskiem przy uderzeniu w nie lub po użyciu krzyku (`E`).
+* **Echolokacja i fale dźwiękowe:** Przeszkody w powietrzu zaczynają ukryte w ciemności, a zderzenie z nieoświetlonym blokiem wyraźnie spowalnia postać. Bieg, skoki i lądowania wysyłają krótkie fale, natomiast **Krzyk** (`E` / prawy `Shift` / prawy `Ctrl`) uwalnia silną, wielokrotnie odbijającą się falę, która oświetla dalszą część jaskini oraz daje chwilowe przyspieszenie i wyższy skok (z czasem odnowienia).
+* **Parkour:** Łącz wślizgi (`S` / `↓`), zsuwanie się po ścianach i odbicia od ścian, aby pokonywać pionowe szyby i utrzymywać tempo.
+* **Akustyczna trampolina (`Q` / `/`):** Wysłanie impulsu dźwiękowego w dół w trakcie lotu wyrzuca postać wysoko w górę z obrotem.
+* **Kruche ściany:** Pęknięte kamienne bariery skrywające skróty. Zwykłe fale tylko je podświetlają, a rozbić je można wyłącznie **Krzykiem**.
+* **Pianka wygłuszająca:** Ciemna, porowata powierzchnia pochłaniająca fale dźwiękowe zamiast je odbijać.
+* **Żółte bloki przeszkód:** Niezniszczalne, półprzezroczyste żółte bloki na trasie. Pozostają ukryte do momentu zderzenia (odsłaniają się wtedy rozbłyskiem) albo użycia **Krzyku**.
 
----
+### Ustawienia i oprawa
 
-## Tryby gry
+* Wbudowane menu **Ustawień** (dostępne z menu głównego oraz z pauzy) z automatycznym zapisem:
+  * **Język:** Angielski (domyślny) / Polski
+  * **Głośność**
+  * **Filtr CRT** (wł./wył.)
+  * **Pełny ekran** (wł./wył.)
 
-* **Jeden gracz (Singleplayer)** – Samotna próba czasowa na pełnym ekranie na proceduralnie generowanej trasie, ze wsparciem obu układów sterowania (WASD / Strzałki), natychmiastowym finiszem i zapisem wyniku w globalnym rankingu.
-* **Lokalny dla dwóch graczy** – Konkurencyjna rozgrywka dla dwóch osób na podzielonym ekranie na jednej klawiaturze.
-* **Online** – Tryby online: Szybka gra z losowym przeciwnikiem; Gra ze znajomym z kodem pokoju. 
+### Zagraj i uruchom lokalnie
 
----
+* **Zagraj w przeglądarce lub pobierz na Windows:** [Rezonans na itch.io](https://ketraxpl.itch.io/rezonans) (wersje Web i Windows są też publikowane w GitHub Releases).
 
-## Uruchamianie i Instalacja
+#### Uruchomienie ze źródeł
 
-* **Zagraj w przeglądarce / pobierz:** [Strona gry na itch.io](https://ketraxpl.itch.io/rezonans)
-
-### Konfiguracja środowiska testowego
 1. Sklonuj repozytorium.
-2. Umieść swój plik konfiguracyjny w: `addons/GD-Sync/keys.cfg`.
-3. Otwórz projekt w silniku Godot Engine 4.7.
+2. *(Opcjonalnie, dla trybu online i globalnego rankingu)* Umieść swój plik konfiguracyjny GD-Sync w `addons/GD-Sync/keys.cfg`.
+3. Otwórz projekt w **Godot 4.7** (renderer GL Compatibility) i uruchom `scenes/game/race.tscn`.
+
+#### Skrypty budowania i testów
+
+```bash
+# Uruchomienie testów Godot (headless)
+./scripts/run_tests.sh
+
+# Eksport wersji Windows (build/windows/Rezonans.exe)
+./scripts/build_windows.sh
+
+# Eksport wersji Web (build/web/index.html)
+./scripts/build_web.sh
+```
