@@ -202,6 +202,9 @@ func _begin(next_role: MatchRole) -> bool:
 
 
 func _ensure_connected() -> void:
+	if online_service == null:
+		_fail(tr("ONLINE_ERR_CONNECTION_LOST"))
+		return
 	if online_service.is_online():
 		_on_online_connected(online_service.get_client_id())
 	else:
@@ -284,7 +287,7 @@ func _on_lobby_joined(lobby_name: String) -> void:
 
 
 func _on_lobby_join_failed(lobby_name: String, reason: String) -> void:
-	if lobby_name != room_code:
+	if state != MatchState.JOINING or lobby_name != room_code:
 		return
 	if _kind == MatchKind.QUICK and _quick_match_join_retries < MAX_QUICK_MATCH_JOIN_RETRIES:
 		_quick_match_join_retries += 1
@@ -301,6 +304,7 @@ func _on_peer_joined(_client_id: int) -> void:
 
 
 func _start_setup_as_host() -> void:
+	opponent_has_left = false
 	player_slot = 1
 	race_seed = _random.randi_range(1, 2_147_483_647)
 	state = MatchState.CONFIGURING
@@ -358,6 +362,7 @@ func _receive_race_setup(payload: Dictionary) -> void:
 	finish_times.clear()
 	_course_signatures.clear()
 	_rematch_votes.clear()
+	opponent_has_left = false
 	player_slot = 2
 	race_seed = int(seed_value)
 	state = MatchState.CONFIGURING
@@ -446,7 +451,7 @@ func _receive_player_status(payload: Dictionary) -> void:
 		if vel_value is Array and (vel_value as Array).size() >= 2:
 			vel = Vector2(float((vel_value as Array)[0]), float((vel_value as Array)[1]))
 		var facing := float(facing_value)
-		var on_floor := bool(on_floor_value) or (vel != Vector2.ZERO and absf(vel.y) < 60.0)
+		var on_floor := bool(on_floor_value) if payload.has("on_floor") else (vel != Vector2.ZERO and absf(vel.y) < 60.0)
 		var events: Array = events_value if events_value is Array else []
 		opponent_snapshot_received.emit(pos, vel, facing, on_floor, loudness, boost_active, events)
 

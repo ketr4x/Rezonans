@@ -13,6 +13,7 @@ signal rebound_boost_ended
 signal blind_impact_slowed(position: Vector2)
 signal impact_stunned(position: Vector2)
 signal trampoline_jumped(position: Vector2)
+signal moved_and_slid
 
 @export_category("Input")
 @export var left_action: StringName = &"p1_left"
@@ -428,6 +429,7 @@ func _physics_process(delta: float) -> void:
 	var was_on_floor_before := is_on_floor()
 	var pre_move_velocity := velocity
 	move_and_slide()
+	moved_and_slid.emit()
 	_check_high_speed_wall_bonk(was_on_floor_before, pre_move_velocity)
 	_update_ground_state(delta, pre_move_velocity.y)
 	_update_wall_jump_state(delta)
@@ -597,7 +599,7 @@ func trigger_impact_flash() -> void:
 
 
 func apply_impact_stun(wall_normal: Vector2, stun_duration: float = 0.22) -> void:
-	if _is_sliding:
+	if _is_sliding and _can_stand_up():
 		_end_slide(false)
 	_stun_time_remaining = maxf(_stun_time_remaining, stun_duration)
 	_wall_bonk_cooldown = 0.65
@@ -664,8 +666,71 @@ func reset_remote_target(pos: Vector2) -> void:
 	global_position = pos
 	_remote_target_position = pos
 	_remote_target_velocity = Vector2.ZERO
+	_remote_has_target = true
+	remote_on_floor = false
 	remote_is_sliding = false
 	_apply_collision_profile(false)
+
+
+func stop_movement_particles() -> void:
+	if _run_dust != null:
+		_run_dust.emitting = false
+	if _speed_wind != null:
+		_speed_wind.emitting = false
+
+
+func reset_state() -> void:
+	var was_boost_active := _boost_time_remaining > 0.0
+	velocity = Vector2.ZERO
+	loudness = 0.0
+	_coyote_time_remaining = 0.0
+	_wall_jump_time_remaining = 0.0
+	_last_wall_normal = Vector2.ZERO
+	_jump_buffer_remaining = 0.0
+	_shout_cooldown_remaining = 0.0
+	_boost_time_remaining = 0.0
+	_blind_slow_time_remaining = 0.0
+	_stun_time_remaining = 0.0
+	_wall_bonk_cooldown = 0.0
+	_footstep_time_remaining = 0.0
+	_slide_time_remaining = 0.0
+	_slide_cooldown_remaining = 0.0
+	_slide_exit_time_remaining = 0.0
+	_trampoline_charges = 1
+	_is_sliding = false
+	_was_on_floor = false
+	remote_on_floor = false
+	remote_is_sliding = false
+	_is_flipping = false
+	_land_anim_time_remaining = 0.0
+	_sprite_squash = Vector2.ONE
+	_camera_trauma = 0.0
+	_camera_zoom_kick = 0.0
+	if _shout_zoom_tween != null and _shout_zoom_tween.is_valid():
+		_shout_zoom_tween.kill()
+	_shout_zoom_tween = null
+	if _camera != null:
+		_camera.zoom = camera_zoom
+	_is_flashing = false
+	_flash_elapsed = 0.0
+	_afterimage_cooldown = 0.0
+	_jump_action_was_pressed = false
+	_slide_action_was_pressed = false
+	_shout_action_was_pressed = false
+	_trampoline_action_was_pressed = false
+	_apply_collision_profile(false)
+	stop_movement_particles()
+	if _player_sprite != null:
+		_player_sprite.scale = Vector2(3.0, 3.0)
+		_player_sprite.position.y = -2.0
+		_player_sprite.rotation = 0.0
+		var mat := _player_sprite.material as ShaderMaterial
+		if mat != null:
+			mat.set_shader_parameter(&"flash_amount", 0.0)
+		if _player_sprite.sprite_frames != null and _player_sprite.sprite_frames.has_animation(&"idle"):
+			_player_sprite.play(&"idle")
+	if was_boost_active:
+		rebound_boost_ended.emit()
 
 
 func cancel_rebound_boost() -> void:
@@ -691,6 +756,18 @@ func trigger_remote_slide() -> void:
 		_player_sprite.play(&"slide_enter")
 	_play_particle_burst(_landing_dust)
 	slide_started.emit(global_position, Vector2(facing_direction, 0.0))
+
+
+func trigger_remote_slide_end() -> void:
+	if not remote_is_sliding:
+		return
+	remote_is_sliding = false
+	_apply_collision_profile(false)
+	if remote_on_floor:
+		_slide_exit_time_remaining = SLIDE_EXIT_ANIM_TIME
+		if _player_sprite != null:
+			_player_sprite.play(&"slide_exit")
+	slide_ended.emit()
 
 
 func trigger_remote_jump() -> void:
@@ -850,7 +927,8 @@ func _update_slide_state(delta: float) -> void:
 	if _is_sliding:
 		_slide_time_remaining = maxf(0.0, _slide_time_remaining - delta)
 		if not is_on_floor():
-			_end_slide(false)
+			if _can_stand_up():
+				_end_slide(false)
 			return
 		if is_zero_approx(_slide_time_remaining):
 			if _can_stand_up():
@@ -965,8 +1043,10 @@ func _try_jump() -> void:
 	if is_zero_approx(_jump_buffer_remaining) or _stun_time_remaining > 0.0:
 		return
 
-	if _wall_jump_time_remaining > 0.0:
+	if not is_on_floor() and _wall_jump_time_remaining > 0.0:
 		if _is_sliding:
+			if not _can_stand_up():
+				return
 			_end_slide(false)
 		velocity = Vector2(_last_wall_normal.x * wall_jump_horizontal_speed, jump_velocity * _jump_multiplier())
 		set_facing_direction(_last_wall_normal.x)
@@ -990,6 +1070,7 @@ func _try_jump() -> void:
 			_end_slide(false)
 		velocity.y = jump_velocity * _jump_multiplier()
 		_coyote_time_remaining = 0.0
+		_wall_jump_time_remaining = 0.0
 		_jump_buffer_remaining = 0.0
 		_is_flipping = is_rebound_boost_active()
 		_sprite_squash = Vector2(0.84, 1.18)
@@ -1004,11 +1085,13 @@ func _try_trampoline() -> void:
 	_trampoline_action_was_pressed = currently_pressed
 	if not newly_pressed:
 		return
-	if is_on_floor() or _trampoline_charges <= 0:
+	if is_on_floor() or _trampoline_charges <= 0 or _stun_time_remaining > 0.0:
 		return
-	_trampoline_charges -= 1
 	if _is_sliding:
+		if not _can_stand_up():
+			return
 		_end_slide(false)
+	_trampoline_charges -= 1
 	velocity.y = trampoline_velocity * _jump_multiplier()
 	_is_flipping = true
 	if _player_sprite != null:
@@ -1024,6 +1107,7 @@ func _apply_wall_slide() -> void:
 func _update_ground_state(delta: float, pre_land_vy: float = 0.0) -> void:
 	if is_on_floor():
 		_coyote_time_remaining = coyote_time
+		_wall_jump_time_remaining = 0.0
 		_trampoline_charges = 1
 		if not _was_on_floor:
 			_is_flipping = false

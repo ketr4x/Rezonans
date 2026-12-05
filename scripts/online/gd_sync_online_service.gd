@@ -37,6 +37,7 @@ func connect_online() -> void:
 	connection_state = ConnectionState.CONNECTING
 	_client = GD_SYNC_CLIENT.new()
 	_client.name = "GDSync"
+	_client.process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().root.call_deferred("add_child", _client)
 	await _client.ready
 
@@ -164,6 +165,9 @@ func submit_leaderboard_time(
 		leaderboard_submission_failed.emit(leaderboard_name, tr("LB_ERR_INVALID_TIME"))
 		return
 
+	# Cancel any in-flight browse so it cannot race with the run session or overwrite post-submit scores.
+	_browse_request_id += 1
+
 	var connected_ok := await _ensure_online_connection()
 	if not connected_ok or not is_instance_valid(_client):
 		leaderboard_submission_failed.emit(leaderboard_name, tr("LB_ERR_NO_CONNECTION"))
@@ -209,7 +213,7 @@ func browse_leaderboard_times(
 
 	# Fetch using the server's max page size so we can discover FinalPage and
 	# read from the fastest end regardless of whether GD-Sync sorts descending or ascending.
-	var first_response := await _fetch_leaderboard_page(leaderboard_name, LEADERBOARD_SERVER_PAGE_SIZE, 1)
+	var first_response := await _fetch_leaderboard_page(leaderboard_name, LEADERBOARD_SERVER_PAGE_SIZE, 1, request_id)
 	if request_id != _browse_request_id:
 		return
 	var first_code := int(first_response.get("Code", -1))
@@ -232,7 +236,7 @@ func browse_leaderboard_times(
 
 		if sort_direction == 0:
 			fetched_tail_page = final_page
-			var tail_response := await _fetch_leaderboard_page(leaderboard_name, LEADERBOARD_SERVER_PAGE_SIZE, fetched_tail_page)
+			var tail_response := await _fetch_leaderboard_page(leaderboard_name, LEADERBOARD_SERVER_PAGE_SIZE, fetched_tail_page, request_id)
 			if request_id != _browse_request_id:
 				return
 			var tail_code := int(tail_response.get("Code", -1))
@@ -263,7 +267,7 @@ func browse_leaderboard_times(
 					_append_unique_raw_entries(collected_raw, seen_account_ids, first_entries)
 					fetched_pages[1] = true
 					break
-				var page_resp := await _fetch_leaderboard_page(leaderboard_name, LEADERBOARD_SERVER_PAGE_SIZE, current_page)
+				var page_resp := await _fetch_leaderboard_page(leaderboard_name, LEADERBOARD_SERVER_PAGE_SIZE, current_page, request_id)
 				if request_id != _browse_request_id:
 					return
 				var page_code := int(page_resp.get("Code", -1))
@@ -287,7 +291,7 @@ func browse_leaderboard_times(
 					_append_unique_raw_entries(collected_raw, seen_account_ids, tail_entries)
 					current_page += 1
 					continue
-				var page_resp := await _fetch_leaderboard_page(leaderboard_name, LEADERBOARD_SERVER_PAGE_SIZE, current_page)
+				var page_resp := await _fetch_leaderboard_page(leaderboard_name, LEADERBOARD_SERVER_PAGE_SIZE, current_page, request_id)
 				if request_id != _browse_request_id:
 					return
 				var page_code := int(page_resp.get("Code", -1))
@@ -306,11 +310,15 @@ func browse_leaderboard_times(
 	leaderboard_scores_loaded.emit(leaderboard_name, page_entries)
 
 
-func _fetch_leaderboard_page(leaderboard_name: String, server_page_size: int, server_page: int) -> Dictionary:
+func _fetch_leaderboard_page(leaderboard_name: String, server_page_size: int, server_page: int, request_id: int = -1) -> Dictionary:
 	var response: Dictionary = await _client.leaderboard_browse_scores(leaderboard_name, server_page_size, server_page)
+	if request_id >= 0 and request_id != _browse_request_id:
+		return {}
 	var code := int(response.get("Code", -1))
 	if code == ENUMS.LEADERBOARD_BROWSE_SCORES_RESPONSE_CODE.NOT_LOGGED_IN:
 		var auth_ok := await _ensure_silent_leaderboard_session("ReaderGuest")
+		if request_id >= 0 and request_id != _browse_request_id:
+			return {}
 		if auth_ok and is_instance_valid(_client):
 			response = await _client.leaderboard_browse_scores(leaderboard_name, server_page_size, server_page)
 	return response
@@ -469,7 +477,7 @@ func _ensure_silent_leaderboard_session(desired_username: String) -> bool:
 		return true
 
 	for attempt in 3:
-		var candidate_name := clean if attempt == 0 else "%s%d" % [clean.substr(0, 11), RandomNumberGenerator.new().randi_range(100, 9999)]
+		var candidate_name := clean if attempt == 0 else "%s%d" % [clean.substr(0, 11), _run_rng.randi_range(100, 9999)]
 		var email := "%s@rezonans.local" % candidate_name.to_lower()
 		var secret := ("Rz#%s!9xK2" % candidate_name.to_lower()).substr(0, 20)
 		var create_code := int(await _client.account_create(email, candidate_name, secret))
