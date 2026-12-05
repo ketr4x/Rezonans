@@ -212,10 +212,10 @@ func _test_online_guest_timers_pause_and_singleplayer_transition() -> void:
 	# Configure as Guest (player_slot = 2): top timer = slot 2 (YOU), bottom timer = slot 1 (OPPONENT)
 	service.connect_online()
 	service.create_lobby("GUESTTMR", "", false, 2)
-	service.join_lobby("GUESTTMR")
 	race._online_match.room_code = "GUESTTMR"
 	race._online_match.player_slot = 2
 	race._online_match.state = OnlineMatch.MatchState.RACING
+	service.join_lobby("GUESTTMR")
 	race._set_race_state(race.RaceState.RACING)
 	race._race_elapsed = 9.5
 	race._on_player_finished(2)

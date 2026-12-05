@@ -112,6 +112,7 @@ var _leaderboard_submitting: bool = false
 var _last_username: String = ""
 var _waiting_room_code: String = ""
 var _waiting_is_quick_match: bool = false
+var _rematch_waiting_displayed: bool = false
 var _finish_banner_places: Dictionary = {}
 var _finish_banner_times: Dictionary = {}
 
@@ -132,7 +133,8 @@ func _ready() -> void:
 		_username_input.text_submitted.connect(_on_username_submitted)
 	_setup_pause_controls()
 	_online_match = OnlineMatch.new()
-	_online_match.online_service = online_service
+	if online_service != null:
+		_online_match.online_service = online_service
 	add_child(_online_match)
 	_online_match.room_code_ready.connect(_on_room_code_ready)
 	_online_match.match_configured.connect(_on_online_match_configured)
@@ -230,9 +232,10 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 			if _is_submit_confirm_event(event):
-				_submit_room_code(_title_panel.get_room_code_text())
+				_title_panel.submit_room_code()
 				get_viewport().set_input_as_handled()
 				return
+			return
 		elif _menu_screen == MenuScreen.WAITING:
 			if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause"):
 				_return_to_main_menu()
@@ -265,7 +268,7 @@ func _input(event: InputEvent) -> void:
 			if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"restart"):
 				if event.is_action_pressed(&"ui_accept") and _username_input != null and _username_input.visible and not _leaderboard_submitted and not _username_input.text.strip_edges().is_empty():
 					_on_username_submitted(_username_input.text)
-				else:
+				elif _online_match.can_request_rematch():
 					_online_match.request_rematch()
 				get_viewport().set_input_as_handled()
 				return
@@ -360,6 +363,7 @@ func _generate_race(seed: int) -> void:
 	_pending_leaderboard_time = 0.0
 	_leaderboard_submitted = false
 	_leaderboard_submitting = false
+	_rematch_waiting_displayed = false
 	_seed_label.text = ""
 	_winner_label.text = ""
 	_placement_summary_label.text = ""
@@ -785,14 +789,14 @@ func start_quick_match() -> void:
 
 
 func host_friend_room(room_code: String = "") -> void:
-	_waiting_room_code = room_code.strip_edges().to_upper()
+	_waiting_room_code = ""
 	_waiting_is_quick_match = false
 	_begin_online_session()
 	_online_match.host_friend_room(room_code)
 
 
 func join_friend_room(room_code: String) -> void:
-	_waiting_room_code = room_code.strip_edges().to_upper()
+	_waiting_room_code = ""
 	_waiting_is_quick_match = false
 	_begin_online_session()
 	_online_match.join_friend_room(room_code)
@@ -887,6 +891,7 @@ func _on_online_opponent_status_received(_progress: float, _loudness: float, _bo
 
 
 func _on_online_rematch_waiting() -> void:
+	_rematch_waiting_displayed = true
 	_winner_label.text = tr("RESULT_REMATCH_WAITING")
 	if _online_match != null and _online_match.has_local_rematch_vote():
 		_result_reminder.text = tr("RESULT_REMATCH_WAIT_OTHER")
@@ -912,6 +917,7 @@ func _on_online_opponent_snapshot_received(pos: Vector2, vel: Vector2, facing: f
 func _on_online_match_finished(finish_times: Dictionary, winner_slot: int) -> void:
 	get_tree().paused = false
 	_pause_in_settings = false
+	_rematch_waiting_displayed = false
 	_player_finish_times = finish_times.duplicate(true)
 	_finish_status_label.visible = false
 	_hide_finish_banners()
@@ -940,6 +946,14 @@ func _on_online_opponent_left(_client_id: int) -> void:
 		return
 	get_tree().paused = false
 	_pause_in_settings = false
+	var was_rematch_waiting := _rematch_waiting_displayed
+	_rematch_waiting_displayed = false
+	if _race_state == RaceState.FINISHED and not _player_finish_times.is_empty():
+		if was_rematch_waiting:
+			_winner_label.text = tr("RESULT_OPPONENT_LEFT")
+		_result_actions.text = tr("RESULT_ESC_MENU")
+		_result_reminder.text = tr("RESULT_OPPONENT_LEFT_REMATCH")
+		return
 	_finish_status_label.visible = false
 	_hide_finish_banners()
 	_placement_summary_label.text = ""
@@ -1016,7 +1030,7 @@ func _show_menu(next_screen: MenuScreen, preserve_selection: bool = false) -> vo
 				preserve_selection,
 			)
 		MenuScreen.JOIN_CODE:
-			_title_panel.show_room_code_entry(tr("MENU_JOIN_ROOM_TITLE"), tr("MENU_JOIN_ROOM_HINT"))
+			_title_panel.show_room_code_entry(tr("MENU_JOIN_ROOM_TITLE"), tr("MENU_JOIN_ROOM_HINT"), not preserve_selection)
 		MenuScreen.WAITING:
 			if not _waiting_room_code.is_empty():
 				_title_panel.show_waiting(tr("MENU_ROOM_CODE_DISPLAY") % _waiting_room_code, tr("MENU_SHARE_CODE_HINT"))
@@ -1079,6 +1093,9 @@ func _submit_room_code(room_code: String) -> void:
 	if normalized_code.is_empty():
 		_title_panel.show_room_code_entry(tr("MENU_JOIN_ROOM_TITLE"), tr("MENU_JOIN_ROOM_EMPTY_HINT"))
 		return
+	if normalized_code.length() < 3 or normalized_code.length() > 32:
+		_title_panel.show_room_code_entry(tr("MENU_JOIN_ROOM_TITLE"), tr("ONLINE_ERR_ROOM_CODE"), false)
+		return
 	_show_menu(MenuScreen.WAITING)
 	join_friend_room(normalized_code)
 
@@ -1088,6 +1105,7 @@ func _return_to_main_menu() -> void:
 	_pause_in_settings = false
 	_waiting_room_code = ""
 	_waiting_is_quick_match = false
+	_rematch_waiting_displayed = false
 	_cancel_transition()
 	_cancel_invert_flash()
 	_online_match.leave_match()
