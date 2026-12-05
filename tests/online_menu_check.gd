@@ -181,6 +181,89 @@ func _initialize() -> void:
 	assert(not result_panel.visible)
 	assert(int(race._seed) != current_seed)
 
+	# Test online result screen UI when opponent leaves BEFORE local player requests rematch
+	var winner_label := race.get_node("GlobalUi/ResultPanel/Winner") as Label
+	var times_label := race.get_node("GlobalUi/ResultPanel/Times") as Label
+	var result_actions := race.get_node("GlobalUi/ResultPanel/Actions") as Label
+	var result_reminder := race.get_node("GlobalUi/ResultPanel/Reminder") as Label
+	var leaderboard_section := race.get_node("GlobalUi/ResultPanel/LeaderboardSection") as Control
+	var username_input := race.get_node("GlobalUi/ResultPanel/LeaderboardSection/UsernameInput") as LineEdit
+
+	race._return_to_main_menu()
+	race.host_friend_room("UI-REMATCH-1")
+	service.peer_joined.emit(2)
+	var sig_one: String = race._player_one_world.course_signature()
+	service.receive_message(2, OnlineProtocol.make_message("course_ready", "UI-REMATCH-1", 1, {"signature": sig_one, "slot": 2}))
+	race._online_match.begin_race()
+	race._set_race_state(race.RaceState.RACING)
+	race._race_elapsed = 12.0
+	race._on_player_finished(1)
+	service.receive_message(2, OnlineProtocol.make_message("player_finished", "UI-REMATCH-1", 2, {"elapsed": 13.5, "slot": 2}))
+	assert(race._race_state == race.RaceState.FINISHED)
+	assert(result_panel.visible)
+	assert(winner_label.text == "YOU WIN")
+	assert(leaderboard_section.visible)
+
+	# Opponent exits to menu while local player is still on result screen
+	service.peer_left.emit(2)
+	assert(race._online_match.opponent_has_left)
+	assert(winner_label.text == "YOU WIN")
+	assert(not times_label.text.is_empty())
+	assert(leaderboard_section.visible)
+	assert(result_actions.text == "ESC  MENU")
+	assert(result_reminder.text == "OPPONENT LEFT THE ROOM. REMATCH UNAVAILABLE.")
+
+	# Release focus from username input and press R -> must NOT enter WAITING FOR REMATCH
+	username_input.release_focus()
+	race._input(r_event)
+	assert(race._online_match.state == OnlineMatch.MatchState.FINISHED)
+	assert(winner_label.text == "YOU WIN")
+
+	# Test online result screen UI when local player clicks rematch FIRST, then opponent leaves
+	race._return_to_main_menu()
+	race.host_friend_room("UI-REMATCH-2")
+	service.peer_joined.emit(2)
+	var sig_two: String = race._player_one_world.course_signature()
+	service.receive_message(2, OnlineProtocol.make_message("course_ready", "UI-REMATCH-2", 1, {"signature": sig_two, "slot": 2}))
+	race._online_match.begin_race()
+	race._set_race_state(race.RaceState.RACING)
+	race._race_elapsed = 14.0
+	race._on_player_finished(1)
+	service.receive_message(2, OnlineProtocol.make_message("player_finished", "UI-REMATCH-2", 2, {"elapsed": 11.5, "slot": 2}))
+	assert(race._race_state == race.RaceState.FINISHED)
+	username_input.release_focus()
+	race._input(r_event)
+	assert(race._online_match.state == OnlineMatch.MatchState.REMATCH_WAITING)
+	assert(winner_label.text == "WAITING FOR REMATCH")
+
+	service.peer_left.emit(2)
+	assert(race._online_match.state == OnlineMatch.MatchState.FINISHED)
+	assert(winner_label.text == "OPPONENT LEFT THE MATCH")
+	assert(result_actions.text == "ESC  MENU")
+	assert(result_reminder.text == "OPPONENT LEFT THE ROOM. REMATCH UNAVAILABLE.")
+
+	# Pressing R again must stay on OPPONENT LEFT and NOT re-enter WAITING FOR REMATCH
+	race._input(r_event)
+	assert(race._online_match.state == OnlineMatch.MatchState.FINISHED)
+	assert(winner_label.text == "OPPONENT LEFT THE MATCH")
+
+	# Test opponent leaving MID-RACE hides leaderboard and blocks rematch
+	race._return_to_main_menu()
+	race.host_friend_room("UI-MIDRACE")
+	service.peer_joined.emit(2)
+	var sig_three: String = race._player_one_world.course_signature()
+	service.receive_message(2, OnlineProtocol.make_message("course_ready", "UI-MIDRACE", 1, {"signature": sig_three, "slot": 2}))
+	race._online_match.begin_race()
+	race._set_race_state(race.RaceState.RACING)
+	service.peer_left.emit(2)
+	assert(race._race_state == race.RaceState.FINISHED)
+	assert(winner_label.text == "OPPONENT LEFT THE MATCH")
+	assert(not leaderboard_section.visible)
+	assert(result_actions.text == "ESC  MENU")
+	race._input(r_event)
+	assert(race._online_match.state == OnlineMatch.MatchState.FINISHED)
+	assert(winner_label.text == "OPPONENT LEFT THE MATCH")
+
 	race.queue_free()
 	service.queue_free()
 	await process_frame

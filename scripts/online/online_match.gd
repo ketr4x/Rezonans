@@ -56,6 +56,7 @@ var room_code: String = ""
 var state: MatchState = MatchState.IDLE
 var local_display_name: String = ""
 var opponent_display_name: String = ""
+var opponent_has_left: bool = false
 
 var _course_signatures: Dictionary = {}
 var _rematch_votes: Dictionary = {}
@@ -110,6 +111,7 @@ func join_friend_room(requested_room_code: String) -> void:
 func queue_quick_match() -> void:
 	if state != MatchState.IDLE:
 		return
+	opponent_has_left = false
 	_kind = MatchKind.QUICK
 	state = MatchState.CONNECTING
 	_ensure_connected()
@@ -164,8 +166,12 @@ func submit_local_status(
 	_send("player_status", payload)
 
 
+func can_request_rematch() -> bool:
+	return not opponent_has_left and player_slot != 0 and state in [MatchState.FINISHED, MatchState.REMATCH_WAITING]
+
+
 func request_rematch() -> void:
-	if state not in [MatchState.FINISHED, MatchState.REMATCH_WAITING] or player_slot == 0:
+	if not can_request_rematch():
 		return
 	if _rematch_votes.has(player_slot):
 		return
@@ -189,6 +195,7 @@ func leave_match() -> void:
 func _begin(next_role: MatchRole) -> bool:
 	if state != MatchState.IDLE:
 		return false
+	opponent_has_left = false
 	_role = next_role
 	state = MatchState.CONNECTING
 	return true
@@ -471,7 +478,7 @@ func _receive_match_result(payload: Dictionary) -> void:
 
 
 func _receive_rematch_vote(payload: Dictionary) -> void:
-	if state not in [MatchState.FINISHED, MatchState.REMATCH_WAITING]:
+	if opponent_has_left or state not in [MatchState.FINISHED, MatchState.REMATCH_WAITING]:
 		return
 	var slot_value: Variant = payload.get("slot")
 	if not slot_value is int or int(slot_value) == player_slot or not bool(payload.get("accepted", false)):
@@ -484,7 +491,7 @@ func _receive_rematch_vote(payload: Dictionary) -> void:
 
 
 func _try_start_rematch() -> void:
-	if _role != MatchRole.HOST or not _rematch_votes.has(1) or not _rematch_votes.has(2):
+	if opponent_has_left or _role != MatchRole.HOST or not _rematch_votes.has(1) or not _rematch_votes.has(2):
 		return
 	finish_times.clear()
 	_course_signatures.clear()
@@ -493,10 +500,12 @@ func _try_start_rematch() -> void:
 
 
 func _on_peer_left(client_id: int) -> void:
-	if state in [MatchState.IDLE, MatchState.FINISHED, MatchState.FAILED]:
+	if state in [MatchState.IDLE, MatchState.FAILED] or opponent_has_left:
 		return
-	opponent_left.emit(client_id)
+	opponent_has_left = true
+	_rematch_votes.clear()
 	state = MatchState.FINISHED
+	opponent_left.emit(client_id)
 
 
 func _on_connection_failed(reason: String) -> void:
@@ -537,6 +546,7 @@ func _reset() -> void:
 	room_code = ""
 	local_display_name = ""
 	opponent_display_name = ""
+	opponent_has_left = false
 	_next_sequence = 0
 	_quick_match_join_retries = 0
 	state = MatchState.IDLE

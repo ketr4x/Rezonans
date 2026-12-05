@@ -615,7 +615,8 @@ func _on_client_peer_joined(client_id: int) -> void:
 
 
 func _on_client_peer_left(client_id: int) -> void:
-	peer_left.emit(client_id)
+	if client_id != get_client_id():
+		peer_left.emit(client_id)
 
 
 func _receive_remote_message(message: Dictionary) -> void:

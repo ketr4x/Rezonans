@@ -205,6 +205,108 @@ func _initialize() -> void:
 	assert(rejected_match.state == OnlineMatch.MatchState.FAILED)
 	assert(failed_reasons == ["Room creation on cooldown."])
 
+	# Case 1: Opponent leaves on FINISHED screen BEFORE local player votes for rematch
+	var leave_fin_service := LOCAL_MATCH_SERVICE.new() as LocalMatchService
+	root.add_child(leave_fin_service)
+	var leave_fin_match := ONLINE_MATCH.new() as OnlineMatch
+	leave_fin_match.online_service = leave_fin_service
+	root.add_child(leave_fin_match)
+	var leave_fin_events: Array[int] = []
+	leave_fin_match.opponent_left.connect(func(cid: int) -> void: leave_fin_events.append(cid))
+	leave_fin_match.host_friend_room("REMATCH-FIN")
+	leave_fin_service.peer_joined.emit(2)
+	leave_fin_match.submit_course_signature("sig-fin")
+	leave_fin_service.receive_message(2, OnlineProtocol.make_message("course_ready", "REMATCH-FIN", 1, {"signature": "sig-fin", "slot": 2}))
+	leave_fin_match.begin_race()
+	leave_fin_match.submit_local_finish(9.0)
+	leave_fin_service.receive_message(2, OnlineProtocol.make_message("player_finished", "REMATCH-FIN", 2, {"elapsed": 10.0, "slot": 2}))
+	assert(leave_fin_match.state == OnlineMatch.MatchState.FINISHED)
+	assert(leave_fin_match.can_request_rematch())
+	assert(not leave_fin_match.opponent_has_left)
+
+	var sent_before_leave := leave_fin_service.sent_messages.size()
+	leave_fin_service.peer_left.emit(2)
+	leave_fin_service.peer_left.emit(2) # Duplicate leave must not emit twice
+	assert(leave_fin_events == [2])
+	assert(leave_fin_match.opponent_has_left)
+	assert(not leave_fin_match.can_request_rematch())
+	assert(leave_fin_match.state == OnlineMatch.MatchState.FINISHED)
+	leave_fin_match.request_rematch()
+	assert(leave_fin_match.state == OnlineMatch.MatchState.FINISHED)
+	assert(not leave_fin_match.has_local_rematch_vote())
+	assert(leave_fin_service.sent_messages.size() == sent_before_leave)
+
+	# Leaving and hosting a new match must clear opponent_has_left
+	leave_fin_match.leave_match()
+	assert(not leave_fin_match.opponent_has_left)
+	leave_fin_match.host_friend_room("REMATCH-NEW")
+	assert(not leave_fin_match.opponent_has_left)
+
+	# Case 2: Local player votes for rematch (REMATCH_WAITING), THEN opponent leaves
+	var leave_wait_service := LOCAL_MATCH_SERVICE.new() as LocalMatchService
+	root.add_child(leave_wait_service)
+	var leave_wait_match := ONLINE_MATCH.new() as OnlineMatch
+	leave_wait_match.online_service = leave_wait_service
+	root.add_child(leave_wait_match)
+	var leave_wait_events: Array[int] = []
+	leave_wait_match.opponent_left.connect(func(cid: int) -> void: leave_wait_events.append(cid))
+	leave_wait_match.host_friend_room("REMATCH-WAIT")
+	leave_wait_service.peer_joined.emit(2)
+	leave_wait_match.submit_course_signature("sig-wait")
+	leave_wait_service.receive_message(2, OnlineProtocol.make_message("course_ready", "REMATCH-WAIT", 1, {"signature": "sig-wait", "slot": 2}))
+	leave_wait_match.begin_race()
+	leave_wait_match.submit_local_finish(8.0)
+	leave_wait_service.receive_message(2, OnlineProtocol.make_message("player_finished", "REMATCH-WAIT", 2, {"elapsed": 9.0, "slot": 2}))
+	leave_wait_match.request_rematch()
+	assert(leave_wait_match.state == OnlineMatch.MatchState.REMATCH_WAITING)
+	assert(leave_wait_match.has_local_rematch_vote())
+
+	var sent_after_vote := leave_wait_service.sent_messages.size()
+	leave_wait_service.peer_left.emit(2)
+	assert(leave_wait_events == [2])
+	assert(leave_wait_match.opponent_has_left)
+	assert(leave_wait_match.state == OnlineMatch.MatchState.FINISHED)
+	assert(not leave_wait_match.has_local_rematch_vote())
+	assert(not leave_wait_match.can_request_rematch())
+	# Pressing rematch again must NOT re-enter REMATCH_WAITING
+	leave_wait_match.request_rematch()
+	assert(leave_wait_match.state == OnlineMatch.MatchState.FINISHED)
+	assert(leave_wait_service.sent_messages.size() == sent_after_vote)
+
+	# Case 3: Opponent votes for rematch first, THEN leaves before local player votes
+	var leave_opp_service := LOCAL_MATCH_SERVICE.new() as LocalMatchService
+	root.add_child(leave_opp_service)
+	var leave_opp_match := ONLINE_MATCH.new() as OnlineMatch
+	leave_opp_match.online_service = leave_opp_service
+	root.add_child(leave_opp_match)
+	var leave_opp_events: Array[int] = []
+	leave_opp_match.opponent_left.connect(func(cid: int) -> void: leave_opp_events.append(cid))
+	leave_opp_service.lobbies.append({"Name": "REMATCH-OPP", "Open": true, "PlayerCount": 1, "PlayerLimit": 2})
+	leave_opp_match.join_friend_room("REMATCH-OPP")
+	leave_opp_service.receive_message(1, OnlineProtocol.make_message("race_setup", "REMATCH-OPP", 1, {"seed": 77777}))
+	leave_opp_match.submit_course_signature("sig-opp")
+	leave_opp_service.receive_message(1, OnlineProtocol.make_message("race_start", "REMATCH-OPP", 2, {"duration": 3.0}))
+	leave_opp_match.begin_race()
+	leave_opp_match.submit_local_finish(7.5)
+	leave_opp_service.receive_message(1, OnlineProtocol.make_message("match_result", "REMATCH-OPP", 3, {"finish_times": {1: 7.0, 2: 7.5}, "winner_slot": 1}))
+	leave_opp_service.receive_message(1, OnlineProtocol.make_message("rematch_vote", "REMATCH-OPP", 4, {"accepted": true, "slot": 1}))
+	assert(leave_opp_match.state == OnlineMatch.MatchState.REMATCH_WAITING)
+	assert(not leave_opp_match.has_local_rematch_vote())
+
+	leave_opp_service.peer_left.emit(1)
+	assert(leave_opp_events == [1])
+	assert(leave_opp_match.opponent_has_left)
+	assert(leave_opp_match.state == OnlineMatch.MatchState.FINISHED)
+	assert(not leave_opp_match.can_request_rematch())
+	leave_opp_match.request_rematch()
+	assert(leave_opp_match.state == OnlineMatch.MatchState.FINISHED)
+
+	leave_opp_match.queue_free()
+	leave_opp_service.queue_free()
+	leave_wait_match.queue_free()
+	leave_wait_service.queue_free()
+	leave_fin_match.queue_free()
+	leave_fin_service.queue_free()
 	rejected_match.queue_free()
 	rejected_service.queue_free()
 	guest_match.queue_free()
