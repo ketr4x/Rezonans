@@ -174,14 +174,26 @@ func show_options(
 	_menu_overlay.visible = true
 
 
-func show_room_code_entry(prompt: String, hint: String) -> void:
+func get_room_code_text() -> String:
+	return _room_code_input.text if _room_code_input != null else ""
+
+
+func submit_room_code() -> void:
+	if _room_code_input == null or not _room_code_input.visible:
+		return
+	_on_room_code_text_submitted(_room_code_input.text)
+
+
+func show_room_code_entry(prompt: String, hint: String, clear_text: bool = true) -> void:
 	_allow_horizontal_adjust = false
 	_set_options([], false)
 	_set_footer(prompt, hint)
 	_room_code_input.placeholder_text = tr("MENU_ROOM_CODE_PLACEHOLDER")
 	_set_room_code_visible(true)
-	_room_code_input.clear()
+	if clear_text:
+		_room_code_input.clear()
 	_room_code_input.grab_focus()
+	_room_code_input.caret_column = _room_code_input.text.length()
 	_menu_overlay.visible = true
 
 

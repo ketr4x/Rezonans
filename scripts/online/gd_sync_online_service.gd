@@ -9,6 +9,7 @@ var _client: Variant
 var _browse_request_id: int = 0
 var _run_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _last_session_error: String = ""
+var _pending_join_lobby_name: String = ""
 
 
 func _init() -> void:
@@ -50,6 +51,7 @@ func connect_online() -> void:
 
 
 func disconnect_online() -> void:
+	_pending_join_lobby_name = ""
 	if not is_instance_valid(_client):
 		connection_state = ConnectionState.OFFLINE
 		active_lobby_name = ""
@@ -100,10 +102,12 @@ func join_lobby(lobby_name: String, password: String = "") -> void:
 	if not _is_valid_password(password):
 		_reject("join_lobby", "Lobby passwords may contain at most 16 characters.")
 		return
+	_pending_join_lobby_name = lobby_name
 	_client.lobby_join(lobby_name, password)
 
 
 func leave_lobby() -> void:
+	_pending_join_lobby_name = ""
 	if not has_active_lobby() or not is_instance_valid(_client):
 		return
 	_client.lobby_leave()
@@ -522,6 +526,7 @@ func _bind_client_signals() -> void:
 	_client.lobby_creation_failed.connect(_on_client_lobby_creation_failed)
 	_client.lobby_joined.connect(_on_client_lobby_joined)
 	_client.lobby_join_failed.connect(_on_client_lobby_join_failed)
+	_client.lobby_switch_failed.connect(_on_client_lobby_switch_failed)
 	_client.lobbies_received.connect(_on_client_lobbies_received)
 	_client.client_joined.connect(_on_client_peer_joined)
 	_client.client_left.connect(_on_client_peer_left)
@@ -554,17 +559,50 @@ func _on_client_lobby_created(lobby_name: String) -> void:
 	lobby_created.emit(lobby_name)
 
 
-func _on_client_lobby_creation_failed(lobby_name: String, error: int) -> void:
-	operation_rejected.emit("create_lobby", "GD-Sync rejected %s with error %d." % [lobby_name, error])
+func _on_client_lobby_creation_failed(_lobby_name: String, error: int) -> void:
+	operation_rejected.emit("create_lobby", _format_lobby_creation_error(error))
 
 
 func _on_client_lobby_joined(lobby_name: String) -> void:
+	_pending_join_lobby_name = ""
 	active_lobby_name = lobby_name
 	lobby_joined.emit(lobby_name)
 
 
 func _on_client_lobby_join_failed(lobby_name: String, error: int) -> void:
-	lobby_join_failed.emit(lobby_name, "GD-Sync rejected the join with error %d." % error)
+	_pending_join_lobby_name = ""
+	lobby_join_failed.emit(lobby_name, _format_lobby_join_error(error))
+
+
+func _on_client_lobby_switch_failed(error: int) -> void:
+	var target_lobby := _pending_join_lobby_name
+	_pending_join_lobby_name = ""
+	if not target_lobby.is_empty():
+		lobby_join_failed.emit(target_lobby, tr("ONLINE_ERR_LOBBY_SWITCH") % error)
+
+
+func _format_lobby_creation_error(error: int) -> String:
+	match error:
+		ENUMS.LOBBY_CREATION_ERROR.LOBBY_ALREADY_EXISTS:
+			return tr("ONLINE_ERR_LOBBY_EXISTS")
+		ENUMS.LOBBY_CREATION_ERROR.ON_COOLDOWN:
+			return tr("ONLINE_ERR_LOBBY_COOLDOWN")
+		ENUMS.LOBBY_CREATION_ERROR.NAME_TOO_SHORT, ENUMS.LOBBY_CREATION_ERROR.NAME_TOO_LONG:
+			return tr("ONLINE_ERR_ROOM_CODE")
+		_:
+			return tr("ONLINE_ERR_LOBBY_CREATE") % error
+
+
+func _format_lobby_join_error(error: int) -> String:
+	match error:
+		ENUMS.LOBBY_JOIN_ERROR.LOBBY_DOES_NOT_EXIST:
+			return tr("ONLINE_ERR_LOBBY_NOT_FOUND")
+		ENUMS.LOBBY_JOIN_ERROR.LOBBY_IS_FULL:
+			return tr("ONLINE_ERR_LOBBY_FULL")
+		ENUMS.LOBBY_JOIN_ERROR.LOBBY_IS_CLOSED:
+			return tr("ONLINE_ERR_LOBBY_CLOSED")
+		_:
+			return tr("ONLINE_ERR_LOBBY_JOIN") % error
 
 
 func _on_client_lobbies_received(lobbies: Array) -> void:
@@ -577,7 +615,8 @@ func _on_client_peer_joined(client_id: int) -> void:
 
 
 func _on_client_peer_left(client_id: int) -> void:
-	peer_left.emit(client_id)
+	if client_id != get_client_id():
+		peer_left.emit(client_id)
 
 
 func _receive_remote_message(message: Dictionary) -> void:

@@ -56,6 +56,7 @@ var room_code: String = ""
 var state: MatchState = MatchState.IDLE
 var local_display_name: String = ""
 var opponent_display_name: String = ""
+var opponent_has_left: bool = false
 
 var _course_signatures: Dictionary = {}
 var _rematch_votes: Dictionary = {}
@@ -80,39 +81,40 @@ func _ready() -> void:
 	online_service.peer_joined.connect(_on_peer_joined)
 	online_service.peer_left.connect(_on_peer_left)
 	online_service.message_received.connect(_on_message_received)
+	online_service.operation_rejected.connect(_on_operation_rejected)
 
 
 func host_friend_room(requested_room_code: String = "") -> void:
 	if not _begin(MatchRole.HOST):
 		return
 	_kind = MatchKind.FRIEND
-	room_code = requested_room_code.to_upper()
+	room_code = requested_room_code.strip_edges().to_upper()
 	if room_code.is_empty():
 		room_code = _create_room_code()
 	if not _is_valid_room_code(room_code):
 		_fail(tr("ONLINE_ERR_ROOM_CODE"))
 		return
-	room_code_ready.emit(room_code)
-	online_service.connect_online()
+	_ensure_connected()
 
 
 func join_friend_room(requested_room_code: String) -> void:
 	if not _begin(MatchRole.GUEST):
 		return
 	_kind = MatchKind.FRIEND
-	room_code = requested_room_code.to_upper()
+	room_code = requested_room_code.strip_edges().to_upper()
 	if not _is_valid_room_code(room_code):
 		_fail(tr("ONLINE_ERR_ROOM_CODE"))
 		return
-	online_service.connect_online()
+	_ensure_connected()
 
 
 func queue_quick_match() -> void:
 	if state != MatchState.IDLE:
 		return
+	opponent_has_left = false
 	_kind = MatchKind.QUICK
 	state = MatchState.CONNECTING
-	online_service.connect_online()
+	_ensure_connected()
 
 
 func submit_course_signature(signature: String) -> void:
@@ -164,8 +166,12 @@ func submit_local_status(
 	_send("player_status", payload)
 
 
+func can_request_rematch() -> bool:
+	return not opponent_has_left and player_slot != 0 and state in [MatchState.FINISHED, MatchState.REMATCH_WAITING]
+
+
 func request_rematch() -> void:
-	if state not in [MatchState.FINISHED, MatchState.REMATCH_WAITING] or player_slot == 0:
+	if not can_request_rematch():
 		return
 	if _rematch_votes.has(player_slot):
 		return
@@ -189,14 +195,24 @@ func leave_match() -> void:
 func _begin(next_role: MatchRole) -> bool:
 	if state != MatchState.IDLE:
 		return false
+	opponent_has_left = false
 	_role = next_role
 	state = MatchState.CONNECTING
 	return true
 
 
+func _ensure_connected() -> void:
+	if online_service.is_online():
+		_on_online_connected(online_service.get_client_id())
+	else:
+		online_service.connect_online()
+
+
 func _on_online_connected(client_id: int) -> void:
 	if state != MatchState.CONNECTING:
 		return
+	if online_service.has_active_lobby():
+		online_service.leave_lobby()
 	local_display_name = "ECHO-%04d" % posmod(client_id, 10_000)
 	state = MatchState.JOINING
 	if _kind == MatchKind.QUICK:
@@ -252,8 +268,15 @@ func _on_lobby_created(lobby_name: String) -> void:
 
 
 func _on_lobby_joined(lobby_name: String) -> void:
-	if state != MatchState.JOINING or lobby_name != room_code:
+	if state == MatchState.IDLE or lobby_name != room_code:
+		if online_service != null and online_service.active_lobby_name == lobby_name:
+			online_service.leave_lobby()
 		return
+	if state != MatchState.JOINING:
+		return
+	var current_client_id := online_service.get_client_id()
+	if current_client_id >= 0:
+		local_display_name = "ECHO-%04d" % posmod(current_client_id, 10_000)
 	state = MatchState.WAITING_FOR_OPPONENT
 	_send_hello()
 	if _kind == MatchKind.FRIEND and _role == MatchRole.HOST:
@@ -455,7 +478,7 @@ func _receive_match_result(payload: Dictionary) -> void:
 
 
 func _receive_rematch_vote(payload: Dictionary) -> void:
-	if state not in [MatchState.FINISHED, MatchState.REMATCH_WAITING]:
+	if opponent_has_left or state not in [MatchState.FINISHED, MatchState.REMATCH_WAITING]:
 		return
 	var slot_value: Variant = payload.get("slot")
 	if not slot_value is int or int(slot_value) == player_slot or not bool(payload.get("accepted", false)):
@@ -468,7 +491,7 @@ func _receive_rematch_vote(payload: Dictionary) -> void:
 
 
 func _try_start_rematch() -> void:
-	if _role != MatchRole.HOST or not _rematch_votes.has(1) or not _rematch_votes.has(2):
+	if opponent_has_left or _role != MatchRole.HOST or not _rematch_votes.has(1) or not _rematch_votes.has(2):
 		return
 	finish_times.clear()
 	_course_signatures.clear()
@@ -477,10 +500,12 @@ func _try_start_rematch() -> void:
 
 
 func _on_peer_left(client_id: int) -> void:
-	if state in [MatchState.IDLE, MatchState.FINISHED, MatchState.FAILED]:
+	if state in [MatchState.IDLE, MatchState.FAILED] or opponent_has_left:
 		return
-	opponent_left.emit(client_id)
+	opponent_has_left = true
+	_rematch_votes.clear()
 	state = MatchState.FINISHED
+	opponent_left.emit(client_id)
 
 
 func _on_connection_failed(reason: String) -> void:
@@ -492,6 +517,13 @@ func _on_connection_failed(reason: String) -> void:
 func _on_online_disconnected() -> void:
 	if state not in [MatchState.IDLE, MatchState.FINISHED, MatchState.FAILED]:
 		_fail(tr("ONLINE_ERR_CONNECTION_LOST"))
+
+
+func _on_operation_rejected(operation: String, reason: String) -> void:
+	if state not in [MatchState.CONNECTING, MatchState.JOINING]:
+		return
+	if operation in ["create_lobby", "join_lobby", "list_public_lobbies"]:
+		_fail(reason)
 
 
 func _send(kind: String, payload: Dictionary) -> void:
@@ -514,6 +546,7 @@ func _reset() -> void:
 	room_code = ""
 	local_display_name = ""
 	opponent_display_name = ""
+	opponent_has_left = false
 	_next_sequence = 0
 	_quick_match_join_retries = 0
 	state = MatchState.IDLE
