@@ -172,6 +172,41 @@ func _initialize() -> void:
 	assert(guest_match.finish_times.has(2))
 	assert((guest_service.sent_messages.back() as Dictionary).get("kind") == "player_finished")
 
+	# Re-hosting and re-joining when online_service is ALREADY connected (e.g. after leaving or leaderboard browse)
+	online_match.leave_match()
+	assert(service.is_online())
+	assert(not service.has_active_lobby())
+	var room_codes_emitted: Array[String] = []
+	online_match.room_code_ready.connect(func(code: String) -> void: room_codes_emitted.append(code))
+	online_match.host_friend_room("  rehost-99 ")
+	assert(online_match.state == OnlineMatch.MatchState.WAITING_FOR_OPPONENT)
+	assert(online_match.room_code == "REHOST-99")
+	assert(service.active_lobby_name == "REHOST-99")
+	assert(room_codes_emitted == ["REHOST-99"])
+
+	guest_match.leave_match()
+	assert(guest_service.is_online())
+	guest_service.lobbies.append({"Name": "REJOIN-42", "Open": true, "PlayerCount": 1, "PlayerLimit": 2})
+	guest_match.join_friend_room(" rejoin-42 ")
+	assert(guest_match.state == OnlineMatch.MatchState.WAITING_FOR_OPPONENT)
+	assert(guest_match.room_code == "REJOIN-42")
+	assert(guest_service.active_lobby_name == "REJOIN-42")
+
+	# Lobby creation rejection must fail the match instead of hanging in JOINING
+	var rejected_service := LOCAL_MATCH_SERVICE.new() as LocalMatchService
+	root.add_child(rejected_service)
+	var rejected_match := ONLINE_MATCH.new() as OnlineMatch
+	rejected_match.online_service = rejected_service
+	root.add_child(rejected_match)
+	var failed_reasons: Array[String] = []
+	rejected_match.match_failed.connect(func(reason: String) -> void: failed_reasons.append(reason))
+	rejected_match.state = OnlineMatch.MatchState.JOINING
+	rejected_service.operation_rejected.emit("create_lobby", "Room creation on cooldown.")
+	assert(rejected_match.state == OnlineMatch.MatchState.FAILED)
+	assert(failed_reasons == ["Room creation on cooldown."])
+
+	rejected_match.queue_free()
+	rejected_service.queue_free()
 	guest_match.queue_free()
 	guest_service.queue_free()
 	online_match.queue_free()

@@ -1,10 +1,14 @@
 extends SceneTree
 
 const RACE_SCENE := preload("res://scenes/game/race.tscn")
+const LOCAL_MATCH_SERVICE := preload("res://scripts/online/local_match_service.gd")
 
 
 func _initialize() -> void:
+	var service := LOCAL_MATCH_SERVICE.new() as LocalMatchService
+	root.add_child(service)
 	var race := RACE_SCENE.instantiate()
+	race.online_service = service
 	root.add_child(race)
 	await process_frame
 
@@ -30,6 +34,72 @@ func _initialize() -> void:
 	_send_key(race, KEY_ENTER)
 	assert(room_code_input.visible)
 	assert(room_code_input.has_focus())
+
+	# Pressing Enter with empty input stays on JOIN_CODE
+	_send_key(race, KEY_ENTER)
+	assert(race._menu_screen == race.MenuScreen.JOIN_CODE)
+	assert(room_code_input.visible)
+
+	# Pressing Enter with too-short code stays on JOIN_CODE without wiping text
+	room_code_input.text = "AB"
+	_send_key(race, KEY_ENTER)
+	assert(race._menu_screen == race.MenuScreen.JOIN_CODE)
+	assert(room_code_input.text == "AB")
+
+	# Pressing Space must NOT trigger ui_accept submission or clear the field
+	room_code_input.text = "  echo7777  "
+	_send_key(race, KEY_SPACE)
+	assert(race._menu_screen == race.MenuScreen.JOIN_CODE)
+	assert(room_code_input.text == "  echo7777  ")
+
+	# Prepare a private host room and submit the typed code with Enter
+	service.lobbies.append({
+		"Name": "ECHO7777",
+		"Open": true,
+		"PlayerCount": 1,
+		"PlayerLimit": 2,
+		"Public": false,
+		"Tags": {
+			"mode": "friend_race",
+			"protocol": OnlineProtocol.PROTOCOL_VERSION,
+		},
+	})
+	_send_key(race, KEY_ENTER)
+	assert(race._menu_screen == race.MenuScreen.WAITING)
+	assert(race._online_match.room_code == "ECHO7777")
+	assert(race._online_match.state == OnlineMatch.MatchState.WAITING_FOR_OPPONENT)
+	assert(service.active_lobby_name == "ECHO7777")
+
+	# ESC from WAITING returns to MAIN menu while keeping online_service connected
+	_send_key(race, KEY_ESCAPE)
+	assert(race._menu_screen == race.MenuScreen.MAIN)
+	assert(service.is_online())
+	assert(not service.has_active_lobby())
+
+	# Creating a room while online_service is already online must succeed immediately
+	_send_key(race, KEY_DOWN)
+	_send_key(race, KEY_ENTER)
+	assert(menu.get_option_text(0) == "QUICK MATCH")
+	_send_key(race, KEY_DOWN)
+	_send_key(race, KEY_ENTER)
+	assert(menu.get_option_text(0) == "CREATE ROOM")
+	_send_key(race, KEY_ENTER)
+	assert(race._menu_screen == race.MenuScreen.WAITING)
+	assert(race._online_match.state == OnlineMatch.MatchState.WAITING_FOR_OPPONENT)
+	assert(not race._online_match.room_code.is_empty())
+	assert(service.active_lobby_name == race._online_match.room_code)
+	assert(race._waiting_room_code == race._online_match.room_code)
+
+	# Cancel waiting and navigate back into JOIN_CODE to verify ESC chain
+	_send_key(race, KEY_ESCAPE)
+	assert(race._menu_screen == race.MenuScreen.MAIN)
+	_send_key(race, KEY_DOWN)
+	_send_key(race, KEY_ENTER)
+	_send_key(race, KEY_DOWN)
+	_send_key(race, KEY_ENTER)
+	_send_key(race, KEY_DOWN)
+	_send_key(race, KEY_ENTER)
+	assert(room_code_input.visible)
 
 	_send_key(race, KEY_ESCAPE)
 	assert(not room_code_input.visible)
@@ -112,6 +182,7 @@ func _initialize() -> void:
 	assert(int(race._seed) != current_seed)
 
 	race.queue_free()
+	service.queue_free()
 	await process_frame
 	print("Online menu flow check passed.")
 	quit()

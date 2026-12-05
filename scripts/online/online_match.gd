@@ -80,31 +80,31 @@ func _ready() -> void:
 	online_service.peer_joined.connect(_on_peer_joined)
 	online_service.peer_left.connect(_on_peer_left)
 	online_service.message_received.connect(_on_message_received)
+	online_service.operation_rejected.connect(_on_operation_rejected)
 
 
 func host_friend_room(requested_room_code: String = "") -> void:
 	if not _begin(MatchRole.HOST):
 		return
 	_kind = MatchKind.FRIEND
-	room_code = requested_room_code.to_upper()
+	room_code = requested_room_code.strip_edges().to_upper()
 	if room_code.is_empty():
 		room_code = _create_room_code()
 	if not _is_valid_room_code(room_code):
 		_fail(tr("ONLINE_ERR_ROOM_CODE"))
 		return
-	room_code_ready.emit(room_code)
-	online_service.connect_online()
+	_ensure_connected()
 
 
 func join_friend_room(requested_room_code: String) -> void:
 	if not _begin(MatchRole.GUEST):
 		return
 	_kind = MatchKind.FRIEND
-	room_code = requested_room_code.to_upper()
+	room_code = requested_room_code.strip_edges().to_upper()
 	if not _is_valid_room_code(room_code):
 		_fail(tr("ONLINE_ERR_ROOM_CODE"))
 		return
-	online_service.connect_online()
+	_ensure_connected()
 
 
 func queue_quick_match() -> void:
@@ -112,7 +112,7 @@ func queue_quick_match() -> void:
 		return
 	_kind = MatchKind.QUICK
 	state = MatchState.CONNECTING
-	online_service.connect_online()
+	_ensure_connected()
 
 
 func submit_course_signature(signature: String) -> void:
@@ -194,9 +194,18 @@ func _begin(next_role: MatchRole) -> bool:
 	return true
 
 
+func _ensure_connected() -> void:
+	if online_service.is_online():
+		_on_online_connected(online_service.get_client_id())
+	else:
+		online_service.connect_online()
+
+
 func _on_online_connected(client_id: int) -> void:
 	if state != MatchState.CONNECTING:
 		return
+	if online_service.has_active_lobby():
+		online_service.leave_lobby()
 	local_display_name = "ECHO-%04d" % posmod(client_id, 10_000)
 	state = MatchState.JOINING
 	if _kind == MatchKind.QUICK:
@@ -252,8 +261,15 @@ func _on_lobby_created(lobby_name: String) -> void:
 
 
 func _on_lobby_joined(lobby_name: String) -> void:
-	if state != MatchState.JOINING or lobby_name != room_code:
+	if state == MatchState.IDLE or lobby_name != room_code:
+		if online_service != null and online_service.active_lobby_name == lobby_name:
+			online_service.leave_lobby()
 		return
+	if state != MatchState.JOINING:
+		return
+	var current_client_id := online_service.get_client_id()
+	if current_client_id >= 0:
+		local_display_name = "ECHO-%04d" % posmod(current_client_id, 10_000)
 	state = MatchState.WAITING_FOR_OPPONENT
 	_send_hello()
 	if _kind == MatchKind.FRIEND and _role == MatchRole.HOST:
@@ -492,6 +508,13 @@ func _on_connection_failed(reason: String) -> void:
 func _on_online_disconnected() -> void:
 	if state not in [MatchState.IDLE, MatchState.FINISHED, MatchState.FAILED]:
 		_fail(tr("ONLINE_ERR_CONNECTION_LOST"))
+
+
+func _on_operation_rejected(operation: String, reason: String) -> void:
+	if state not in [MatchState.CONNECTING, MatchState.JOINING]:
+		return
+	if operation in ["create_lobby", "join_lobby", "list_public_lobbies"]:
+		_fail(reason)
 
 
 func _send(kind: String, payload: Dictionary) -> void:

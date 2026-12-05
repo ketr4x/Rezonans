@@ -146,6 +146,14 @@ const TRANSLATIONS_EN: Dictionary = {
 	"ONLINE_ERR_INCOMPLETE_RESULT": "Host sent an incomplete match result.",
 	"ONLINE_ERR_CONNECTION_LOST": "The online connection was lost.",
 	"ONLINE_ERR_SEND_FAILED": "The online message could not be sent.",
+	"ONLINE_ERR_LOBBY_NOT_FOUND": "Room not found. Check the room code.",
+	"ONLINE_ERR_LOBBY_FULL": "This room is already full.",
+	"ONLINE_ERR_LOBBY_CLOSED": "This room is closed.",
+	"ONLINE_ERR_LOBBY_EXISTS": "A room with this code already exists.",
+	"ONLINE_ERR_LOBBY_COOLDOWN": "Please wait a moment before creating another room.",
+	"ONLINE_ERR_LOBBY_CREATE": "Could not create room (error %d).",
+	"ONLINE_ERR_LOBBY_JOIN": "Could not join room (error %d).",
+	"ONLINE_ERR_LOBBY_SWITCH": "Could not switch to the room server (error %d).",
 
 	# Dev / lab scenes
 	"LAB_SEED_STATUS": "Seed: %d   R / N generate a new course",
@@ -316,6 +324,14 @@ const TRANSLATIONS_PL: Dictionary = {
 	"ONLINE_ERR_INCOMPLETE_RESULT": "Gospodarz wysłał niekompletny wynik meczu.",
 	"ONLINE_ERR_CONNECTION_LOST": "Połączenie online zostało przerwane.",
 	"ONLINE_ERR_SEND_FAILED": "Nie udało się wysłać wiadomości online.",
+	"ONLINE_ERR_LOBBY_NOT_FOUND": "Nie znaleziono pokoju. Sprawdź kod pokoju.",
+	"ONLINE_ERR_LOBBY_FULL": "Ten pokój jest już pełny.",
+	"ONLINE_ERR_LOBBY_CLOSED": "Ten pokój jest zamknięty.",
+	"ONLINE_ERR_LOBBY_EXISTS": "Pokój o tym kodzie już istnieje.",
+	"ONLINE_ERR_LOBBY_COOLDOWN": "Odczekaj chwilę przed utworzeniem kolejnego pokoju.",
+	"ONLINE_ERR_LOBBY_CREATE": "Nie udało się utworzyć pokoju (błąd %d).",
+	"ONLINE_ERR_LOBBY_JOIN": "Nie udało się dołączyć do pokoju (błąd %d).",
+	"ONLINE_ERR_LOBBY_SWITCH": "Nie udało się przełączyć na serwer pokoju (błąd %d).",
 
 	# Dev / lab scenes
 	"LAB_SEED_STATUS": "Ziarno: %d   R / N losują nową trasę",

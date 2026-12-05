@@ -132,6 +132,8 @@ func _ready() -> void:
 		_username_input.text_submitted.connect(_on_username_submitted)
 	_setup_pause_controls()
 	_online_match = OnlineMatch.new()
+	if online_service != null:
+		_online_match.online_service = online_service
 	add_child(_online_match)
 	_online_match.room_code_ready.connect(_on_room_code_ready)
 	_online_match.match_configured.connect(_on_online_match_configured)
@@ -228,10 +230,13 @@ func _input(event: InputEvent) -> void:
 				_show_menu(MenuScreen.FRIENDS)
 				get_viewport().set_input_as_handled()
 				return
-			if event.is_action_pressed(&"ui_accept"):
-				_submit_room_code("")
-				get_viewport().set_input_as_handled()
-				return
+			if event is InputEventKey:
+				var key_event := event as InputEventKey
+				if key_event.pressed and not key_event.echo and (key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER):
+					_title_panel.submit_room_code()
+					get_viewport().set_input_as_handled()
+					return
+			return
 		elif _menu_screen == MenuScreen.WAITING:
 			if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause"):
 				_return_to_main_menu()
@@ -783,14 +788,14 @@ func start_quick_match() -> void:
 
 
 func host_friend_room(room_code: String = "") -> void:
-	_waiting_room_code = room_code.strip_edges().to_upper()
+	_waiting_room_code = ""
 	_waiting_is_quick_match = false
 	_begin_online_session()
 	_online_match.host_friend_room(room_code)
 
 
 func join_friend_room(room_code: String) -> void:
-	_waiting_room_code = room_code.strip_edges().to_upper()
+	_waiting_room_code = ""
 	_waiting_is_quick_match = false
 	_begin_online_session()
 	_online_match.join_friend_room(room_code)
@@ -805,8 +810,14 @@ func _begin_online_session() -> void:
 	_divider.visible = true
 	_player_one_label.text = tr("HUD_YOU")
 	_player_two_label.text = tr("HUD_OPPONENT")
+	_player_one_label.visible = true
+	_player_two_label.visible = true
 	_player_two_label.position.y = 382.0
+	_player_one_timer_label.visible = true
+	_player_two_timer_label.visible = true
 	_player_two_timer_label.position.y = 412.0
+	_player_two_world.set_physics_process(true)
+	_player_two_world.set_process(true)
 	_network_status_label.visible = true
 	_network_status_label.text = tr("HUD_CONNECTING")
 	_opponent_progress_label.visible = false
@@ -997,7 +1008,7 @@ func _show_menu(next_screen: MenuScreen, preserve_selection: bool = false) -> vo
 				preserve_selection,
 			)
 		MenuScreen.JOIN_CODE:
-			_title_panel.show_room_code_entry(tr("MENU_JOIN_ROOM_TITLE"), tr("MENU_JOIN_ROOM_HINT"))
+			_title_panel.show_room_code_entry(tr("MENU_JOIN_ROOM_TITLE"), tr("MENU_JOIN_ROOM_HINT"), not preserve_selection)
 		MenuScreen.WAITING:
 			if not _waiting_room_code.is_empty():
 				_title_panel.show_waiting(tr("MENU_ROOM_CODE_DISPLAY") % _waiting_room_code, tr("MENU_SHARE_CODE_HINT"))
@@ -1059,6 +1070,9 @@ func _submit_room_code(room_code: String) -> void:
 	var normalized_code := room_code.strip_edges().to_upper()
 	if normalized_code.is_empty():
 		_title_panel.show_room_code_entry(tr("MENU_JOIN_ROOM_TITLE"), tr("MENU_JOIN_ROOM_EMPTY_HINT"))
+		return
+	if normalized_code.length() < 3 or normalized_code.length() > 32:
+		_title_panel.show_room_code_entry(tr("MENU_JOIN_ROOM_TITLE"), tr("ONLINE_ERR_ROOM_CODE"), false)
 		return
 	_show_menu(MenuScreen.WAITING)
 	join_friend_room(normalized_code)
