@@ -61,6 +61,7 @@ var _course_signatures: Dictionary = {}
 var _rematch_votes: Dictionary = {}
 var _next_sequence: int = 0
 var _quick_match_join_retries: int = 0
+var _opponent_disconnected: bool = false
 var _random: RandomNumberGenerator = RandomNumberGenerator.new()
 var _kind: MatchKind
 var _role: MatchRole
@@ -80,6 +81,7 @@ func _ready() -> void:
 	online_service.peer_joined.connect(_on_peer_joined)
 	online_service.peer_left.connect(_on_peer_left)
 	online_service.message_received.connect(_on_message_received)
+	online_service.operation_rejected.connect(_on_operation_rejected)
 
 
 func host_friend_room(requested_room_code: String = "") -> void:
@@ -93,7 +95,7 @@ func host_friend_room(requested_room_code: String = "") -> void:
 		_fail(tr("ONLINE_ERR_ROOM_CODE"))
 		return
 	room_code_ready.emit(room_code)
-	online_service.connect_online()
+	_connect_or_proceed()
 
 
 func join_friend_room(requested_room_code: String) -> void:
@@ -104,15 +106,16 @@ func join_friend_room(requested_room_code: String) -> void:
 	if not _is_valid_room_code(room_code):
 		_fail(tr("ONLINE_ERR_ROOM_CODE"))
 		return
-	online_service.connect_online()
+	_connect_or_proceed()
 
 
 func queue_quick_match() -> void:
 	if state != MatchState.IDLE:
 		return
 	_kind = MatchKind.QUICK
+	_opponent_disconnected = false
 	state = MatchState.CONNECTING
-	online_service.connect_online()
+	_connect_or_proceed()
 
 
 func submit_course_signature(signature: String) -> void:
@@ -165,7 +168,7 @@ func submit_local_status(
 
 
 func request_rematch() -> void:
-	if state not in [MatchState.FINISHED, MatchState.REMATCH_WAITING] or player_slot == 0:
+	if _opponent_disconnected or state not in [MatchState.FINISHED, MatchState.REMATCH_WAITING] or player_slot == 0:
 		return
 	if _rematch_votes.has(player_slot):
 		return
@@ -190,8 +193,19 @@ func _begin(next_role: MatchRole) -> bool:
 	if state != MatchState.IDLE:
 		return false
 	_role = next_role
+	_opponent_disconnected = false
 	state = MatchState.CONNECTING
 	return true
+
+
+func _connect_or_proceed() -> void:
+	if online_service == null:
+		_fail(tr("ONLINE_ERR_CONNECTION_LOST"))
+		return
+	if online_service.is_online():
+		_on_online_connected(online_service.get_client_id())
+	else:
+		online_service.connect_online()
 
 
 func _on_online_connected(client_id: int) -> void:
@@ -261,7 +275,7 @@ func _on_lobby_joined(lobby_name: String) -> void:
 
 
 func _on_lobby_join_failed(lobby_name: String, reason: String) -> void:
-	if lobby_name != room_code:
+	if state != MatchState.JOINING or lobby_name != room_code:
 		return
 	if _kind == MatchKind.QUICK and _quick_match_join_retries < MAX_QUICK_MATCH_JOIN_RETRIES:
 		_quick_match_join_retries += 1
@@ -278,6 +292,7 @@ func _on_peer_joined(_client_id: int) -> void:
 
 
 func _start_setup_as_host() -> void:
+	_opponent_disconnected = false
 	player_slot = 1
 	race_seed = _random.randi_range(1, 2_147_483_647)
 	state = MatchState.CONFIGURING
@@ -335,6 +350,7 @@ func _receive_race_setup(payload: Dictionary) -> void:
 	finish_times.clear()
 	_course_signatures.clear()
 	_rematch_votes.clear()
+	_opponent_disconnected = false
 	player_slot = 2
 	race_seed = int(seed_value)
 	state = MatchState.CONFIGURING
@@ -423,7 +439,7 @@ func _receive_player_status(payload: Dictionary) -> void:
 		if vel_value is Array and (vel_value as Array).size() >= 2:
 			vel = Vector2(float((vel_value as Array)[0]), float((vel_value as Array)[1]))
 		var facing := float(facing_value)
-		var on_floor := bool(on_floor_value) or (vel != Vector2.ZERO and absf(vel.y) < 60.0)
+		var on_floor := bool(on_floor_value) if payload.has("on_floor") else (vel != Vector2.ZERO and absf(vel.y) < 60.0)
 		var events: Array = events_value if events_value is Array else []
 		opponent_snapshot_received.emit(pos, vel, facing, on_floor, loudness, boost_active, events)
 
@@ -479,8 +495,16 @@ func _try_start_rematch() -> void:
 func _on_peer_left(client_id: int) -> void:
 	if state in [MatchState.IDLE, MatchState.FINISHED, MatchState.FAILED]:
 		return
+	_opponent_disconnected = true
 	opponent_left.emit(client_id)
 	state = MatchState.FINISHED
+
+
+func _on_operation_rejected(operation: String, reason: String) -> void:
+	if state not in [MatchState.CONNECTING, MatchState.JOINING]:
+		return
+	if operation in ["create_lobby", "join_lobby", "list_public_lobbies"]:
+		_fail(reason)
 
 
 func _on_connection_failed(reason: String) -> void:
@@ -516,6 +540,7 @@ func _reset() -> void:
 	opponent_display_name = ""
 	_next_sequence = 0
 	_quick_match_join_retries = 0
+	_opponent_disconnected = false
 	state = MatchState.IDLE
 
 

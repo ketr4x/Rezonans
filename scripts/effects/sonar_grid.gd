@@ -286,6 +286,12 @@ func emit_pulse(
 func emit_downward_pulse(origin: Vector2, ray_count: int = 56) -> int:
 	_next_pulse_group_id += 1
 	var pulse_id := _next_pulse_group_id
+	if max_active_rays > 0 and active_rays.size() + ray_count > max_active_rays:
+		var overflow := active_rays.size() + ray_count - max_active_rays
+		if overflow >= active_rays.size():
+			active_rays.clear()
+		else:
+			active_rays.assign(active_rays.slice(overflow))
 	var half_arc := deg_to_rad(68.0)
 	var spawned := 0
 	for index in ray_count:
@@ -416,6 +422,9 @@ func _update_tile_fade(delta: float) -> bool:
 	var faded_cells: Array[Vector2i] = []
 	for cell_variant in _lit_tiles.keys():
 		var cell: Vector2i = cell_variant
+		if not tiles.has(cell):
+			faded_cells.append(cell)
+			continue
 		var tile: Dictionary = tiles[cell]
 		var min_light := floor_min_light_level if bool(tile["is_floor"]) else 0.0
 		var current := float(tile["light_level"])
@@ -496,7 +505,8 @@ func _step_ray(ray: Dictionary, delta: float) -> bool:
 					velocity = velocity.bounce(normal)
 					ray["remaining_lifetime"] = float(ray["remaining_lifetime"]) * (1.0 - bounce_energy_loss)
 					ray["velocity"] = velocity
-					ray["position"] = impact_pos + normal * 2.0
+					current_pos = impact_pos + normal * 2.0
+					ray["position"] = current_pos
 					if bounce_count >= int(ray["max_bounces"]) or float(ray["remaining_lifetime"]) <= 0.0:
 						return false
 					continue
@@ -987,6 +997,7 @@ func _on_yellow_block_revealed(_pos: Vector2, body: Node) -> void:
 		if entry.get("wall_node") == body:
 			entry["revealed"] = true
 			entry["light_level"] = 1.0
+			_lit_tiles[cell] = true
 	queue_redraw()
 
 

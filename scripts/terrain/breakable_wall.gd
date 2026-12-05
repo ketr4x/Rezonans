@@ -32,6 +32,8 @@ var _resonance_tween: Tween
 
 func _ready() -> void:
 	add_to_group(&"breakable_wall")
+	if _collision_shape != null and _collision_shape.shape != null:
+		_collision_shape.shape = _collision_shape.shape.duplicate()
 	_ensure_field_light_texture()
 	if not is_destructible or hidden_until_scream:
 		add_to_group(&"yellow_block")
@@ -191,6 +193,8 @@ func break_wall(impact_direction: Vector2 = Vector2.RIGHT) -> void:
 
 	if _body_visual != null:
 		_body_visual.visible = false
+	if _cracks_visual != null:
+		_cracks_visual.visible = false
 	if _field_light != null:
 		_field_light.enabled = false
 		_field_light.visible = false

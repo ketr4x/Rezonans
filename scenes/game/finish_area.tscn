@@ -12,11 +12,10 @@ monitoring = true
 script = ExtResource("1_finish")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, -80)
 shape = SubResource("RectangleShape2D_finish")
 
 [node name="FinishLight" type="PointLight2D" parent="."]
-position = Vector2(0, -72)
+position = Vector2(0, 24)
 color = Color(0.94, 0.92, 0.75, 1)
 energy = 0.75
 texture_scale = 3.2

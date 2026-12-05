@@ -107,6 +107,7 @@ func _ready() -> void:
 	_player.blind_impact_slowed.connect(_on_player_blind_impact_slowed)
 	player_died.connect(_on_player_died_audio)
 	_player.trampoline_jumped.connect(_on_player_trampoline_jumped)
+	_player.moved_and_slid.connect(_on_player_moved_and_slid)
 
 	_player.sonic_shouted.connect(func(_o: Vector2, _d: Vector2, _l: float) -> void: _queue_local_event("shout"))
 	_player.footstep_emitted.connect(func(_o: Vector2, _d: Vector2, _l: float) -> void: _queue_local_event("footstep"))
@@ -114,6 +115,7 @@ func _ready() -> void:
 	_player.landed.connect(func(_p: Vector2) -> void: _queue_local_event("land"))
 	_player.wall_jumped.connect(func(_p: Vector2, _n: Vector2) -> void: _queue_local_event("wall_jump"))
 	_player.slide_started.connect(func(_p: Vector2, _d: Vector2) -> void: _queue_local_event("slide"))
+	_player.slide_ended.connect(func() -> void: _queue_local_event("slide_ended"))
 	_player.impact_stunned.connect(func(_p: Vector2) -> void: _queue_local_event("impact_stun"))
 	_player.trampoline_jumped.connect(func(_p: Vector2) -> void: _queue_local_event("trampoline"))
 	player_died.connect(func(_p: int) -> void: _queue_local_event("died"))
@@ -153,9 +155,6 @@ func _process(delta: float) -> void:
 		if _race_active and _player.global_position.y > death_height:
 			_handle_player_fall()
 			return
-
-		if _race_active and _player.is_physics_processing():
-			_check_unlit_airborne_collision()
 
 	if _player != null \
 		and _race_active \
@@ -347,6 +346,8 @@ func player_is_on_floor() -> bool:
 
 
 func _queue_local_event(event_name: String) -> void:
+	if _player != null and _player.is_remote:
+		return
 	if _pending_events.size() < 10:
 		_pending_events.append(event_name)
 
@@ -382,6 +383,8 @@ func apply_remote_snapshot(pos: Vector2, vel: Vector2, facing: float, on_floor: 
 				_player.trigger_remote_wall_jump(Vector2.LEFT if facing > 0.0 else Vector2.RIGHT)
 			"slide":
 				_player.trigger_remote_slide()
+			"slide_ended":
+				_player.trigger_remote_slide_end()
 			"impact_stun":
 				_player.trigger_remote_impact_stun()
 			"died":
@@ -420,8 +423,8 @@ func generate_course(seed: int) -> void:
 func set_race_active(is_active: bool) -> void:
 	_race_active = is_active
 	if not is_active:
-		_respawn_time_remaining = 0.0
-	_player.set_physics_process(is_active)
+		_player.stop_movement_particles()
+	_player.set_physics_process(is_active and _respawn_time_remaining <= 0.0)
 	_finish_area.set_deferred(&"monitoring", is_active and not _player.is_remote)
 
 
@@ -580,7 +583,8 @@ func _on_player_pulsed(
 ) -> void:
 	_next_pulse_id += 1
 	_echo_overlay.preview(loudness)
-	_player.apply_rebound_boost()
+	if not is_equal_approx(_player._boost_time_remaining, _player.rebound_boost_duration):
+		_player.apply_rebound_boost()
 	_vignette_pulse_strength = 1.0
 	_shout_glow_amount = 1.0
 	_silence_dim_amount = 0.0
@@ -596,6 +600,11 @@ func _on_player_pulsed(
 		)
 
 
+func _on_player_moved_and_slid() -> void:
+	if _race_active and _player != null and not _player.is_remote:
+		_check_unlit_airborne_collision()
+
+
 func _check_unlit_airborne_collision() -> void:
 	if sonar_grid == null or _blind_collision_cooldown > 0.0:
 		return
@@ -604,12 +613,6 @@ func _check_unlit_airborne_collision() -> void:
 		var collision := _player.get_slide_collision(idx)
 		if collision == null:
 			continue
-		var collider = collision.get_collider()
-		if collider != null and collider.is_in_group(&"yellow_block"):
-			if collider.has_method("reveal_with_flash"):
-				collider.reveal_with_flash()
-			elif collider.has_method("reveal_block"):
-				collider.reveal_block()
 		var normal := collision.get_normal()
 		# Ignore standing on top of a surface or grazing low ceilings; penalize running horizontally into unlit airborne blocks.
 		if absf(normal.y) > 0.65:
@@ -625,13 +628,16 @@ func _check_unlit_airborne_collision() -> void:
 
 func _on_course_generated(_seed: int, _signature: String) -> void:
 	_respawn_time_remaining = 0.0
+	_blind_collision_cooldown = 0.0
+	_jump_pulse_cooldown_remaining = 0.0
+	_pending_events.clear()
 	_vignette_pulse_strength = 0.0
 	_silence_dim_amount = 0.0
 	_shout_glow_amount = 0.0
 	_update_vignette_uniforms(0.0)
 	death_height = _generator.to_global(Vector2(0.0, _generator.fall_death_y)).y
+	_player.reset_state()
 	_player.global_position = _generator.to_global(_generator.player_spawn)
-	_player.velocity = Vector2.ZERO
 	_player.set_facing_direction(-1.0 if mirror_course_horizontally else 1.0)
 	if _player.is_remote:
 		_player.reset_remote_target(_player.global_position)
@@ -646,14 +652,17 @@ func _on_course_generated(_seed: int, _signature: String) -> void:
 func _handle_player_fall() -> void:
 	_player.set_physics_process(false)
 	_player.velocity = Vector2.ZERO
+	_player.stop_movement_particles()
 	_clear_waves()
 	_respawn_time_remaining = respawn_delay
 	player_died.emit(player_number)
 
 
 func _respawn_player() -> void:
+	_blind_collision_cooldown = 0.0
+	_jump_pulse_cooldown_remaining = 0.0
+	_player.reset_state()
 	_player.global_position = _generator.to_global(_generator.player_spawn)
-	_player.velocity = Vector2.ZERO
 	_player.set_facing_direction(-1.0 if mirror_course_horizontally else 1.0)
 	_player.set_physics_process(_race_active)
 

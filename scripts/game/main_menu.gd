@@ -160,6 +160,10 @@ func set_room_code_placeholder(placeholder: String) -> void:
 		_room_code_input.placeholder_text = placeholder
 
 
+func get_room_code_text() -> String:
+	return _room_code_input.text if _room_code_input != null else ""
+
+
 func show_options(
 	options: Array[String],
 	prompt: String,

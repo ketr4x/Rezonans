@@ -132,6 +132,7 @@ func _ready() -> void:
 		_username_input.text_submitted.connect(_on_username_submitted)
 	_setup_pause_controls()
 	_online_match = OnlineMatch.new()
+	_online_match.online_service = online_service
 	add_child(_online_match)
 	_online_match.room_code_ready.connect(_on_room_code_ready)
 	_online_match.match_configured.connect(_on_online_match_configured)
@@ -202,7 +203,7 @@ func _process(delta: float) -> void:
 			_set_race_state(RaceState.RACING)
 		return
 
-	if _race_state == RaceState.RACING:
+	if _race_state == RaceState.RACING or (_race_state == RaceState.PAUSED and _session_mode == SessionMode.ONLINE):
 		_race_elapsed += delta
 		if _session_mode == SessionMode.ONLINE:
 			_status_send_remaining = maxf(0.0, _status_send_remaining - delta)
@@ -228,8 +229,8 @@ func _input(event: InputEvent) -> void:
 				_show_menu(MenuScreen.FRIENDS)
 				get_viewport().set_input_as_handled()
 				return
-			if event.is_action_pressed(&"ui_accept"):
-				_submit_room_code("")
+			if _is_submit_confirm_event(event):
+				_submit_room_code(_title_panel.get_room_code_text())
 				get_viewport().set_input_as_handled()
 				return
 		elif _menu_screen == MenuScreen.WAITING:
@@ -250,7 +251,7 @@ func _input(event: InputEvent) -> void:
 
 	if _race_state == RaceState.FINISHED:
 		if _is_username_input_capturing(event):
-			if event.is_action_pressed(&"ui_accept"):
+			if _is_submit_confirm_event(event):
 				_on_username_submitted(_username_input.text)
 				get_viewport().set_input_as_handled()
 			return
@@ -480,7 +481,7 @@ func _toggle_pause() -> void:
 		_pause_selected_index = 0
 		_pause_settings_selected_index = 0
 		_update_pause_visuals()
-		get_tree().paused = true
+		get_tree().paused = _session_mode != SessionMode.ONLINE
 		_set_race_state(RaceState.PAUSED)
 
 
@@ -620,7 +621,7 @@ func _play_ui_select() -> void:
 		_ui_select.play()
 
 
-func _set_race_state(next_state: RaceState) -> void:
+func _set_race_state(next_state: RaceState, play_victory_audio: bool = true) -> void:
 	var previous_state := _race_state
 	_race_state = next_state
 	_title_panel.visible = next_state == RaceState.TITLE or next_state == RaceState.STARTING
@@ -629,14 +630,15 @@ func _set_race_state(next_state: RaceState) -> void:
 	_countdown_label.visible = next_state == RaceState.COUNTDOWN
 	_pause_panel.visible = next_state == RaceState.PAUSED
 	_result_panel.visible = next_state == RaceState.FINISHED
-	if next_state == RaceState.FINISHED:
+	if next_state == RaceState.FINISHED and play_victory_audio:
 		_play_match_victory()
 
 	var is_racing := next_state == RaceState.RACING
 	if _session_mode == SessionMode.ONLINE:
 		var opponent_slot := 2 if _online_match.player_slot == 1 else 1
+		var opponent_live := next_state == RaceState.RACING or next_state == RaceState.PAUSED
 		_player_one_world.set_race_active(is_racing and not _player_finish_times.has(_online_match.player_slot))
-		_player_two_world.set_race_active(is_racing and not _player_finish_times.has(opponent_slot))
+		_player_two_world.set_race_active(opponent_live and not _player_finish_times.has(opponent_slot))
 	elif _session_mode == SessionMode.SINGLEPLAYER:
 		_player_one_world.set_race_active(is_racing and not _player_finish_times.has(1))
 		_player_two_world.set_race_active(false)
@@ -799,13 +801,20 @@ func join_friend_room(room_code: String) -> void:
 func _begin_online_session() -> void:
 	_session_mode = SessionMode.ONLINE
 	get_tree().paused = false
+	_pause_in_settings = false
+	_top_container.anchor_top = 0.0
 	_top_container.anchor_bottom = 0.5
+	_top_container.offset_top = 0.0
 	_top_container.offset_bottom = -2.0
 	_bottom_container.visible = true
 	_divider.visible = true
 	_player_one_label.text = tr("HUD_YOU")
 	_player_two_label.text = tr("HUD_OPPONENT")
+	_player_one_label.visible = true
+	_player_two_label.visible = true
 	_player_two_label.position.y = 382.0
+	_player_one_timer_label.visible = true
+	_player_two_timer_label.visible = true
 	_player_two_timer_label.position.y = 412.0
 	_network_status_label.visible = true
 	_network_status_label.text = tr("HUD_CONNECTING")
@@ -815,6 +824,8 @@ func _begin_online_session() -> void:
 		_title_panel.visible = false
 	_finish_status_label.text = tr("HUD_CONNECTING_OPPONENT")
 	_finish_status_label.visible = true
+	_player_two_world.set_physics_process(true)
+	_player_two_world.set_process(true)
 	_player_one_world.set_race_active(false)
 	_player_two_world.set_race_active(false)
 
@@ -844,6 +855,8 @@ func _on_room_code_ready(room_code: String) -> void:
 
 
 func _on_online_match_configured(player_slot: int, seed: int) -> void:
+	get_tree().paused = false
+	_pause_in_settings = false
 	_set_race_state(RaceState.STARTING)
 	_title_panel.visible = false
 	_result_panel.visible = false
@@ -897,6 +910,8 @@ func _on_online_opponent_snapshot_received(pos: Vector2, vel: Vector2, facing: f
 
 
 func _on_online_match_finished(finish_times: Dictionary, winner_slot: int) -> void:
+	get_tree().paused = false
+	_pause_in_settings = false
 	_player_finish_times = finish_times.duplicate(true)
 	_finish_status_label.visible = false
 	_hide_finish_banners()
@@ -923,6 +938,8 @@ func _on_online_match_finished(finish_times: Dictionary, winner_slot: int) -> vo
 func _on_online_opponent_left(_client_id: int) -> void:
 	if _session_mode != SessionMode.ONLINE:
 		return
+	get_tree().paused = false
+	_pause_in_settings = false
 	_finish_status_label.visible = false
 	_hide_finish_banners()
 	_placement_summary_label.text = ""
@@ -932,12 +949,14 @@ func _on_online_opponent_left(_client_id: int) -> void:
 	_result_reminder.text = tr("RESULT_ONLINE_ENDED")
 	if _leaderboard_section != null:
 		_leaderboard_section.visible = false
-	_set_race_state(RaceState.FINISHED)
+	_set_race_state(RaceState.FINISHED, false)
 
 
 func _on_online_match_failed(reason: String) -> void:
 	if _session_mode != SessionMode.ONLINE:
 		return
+	get_tree().paused = false
+	_pause_in_settings = false
 	_finish_status_label.visible = false
 	_hide_finish_banners()
 	_placement_summary_label.text = ""
@@ -947,7 +966,7 @@ func _on_online_match_failed(reason: String) -> void:
 	_result_reminder.text = tr("RESULT_CHECK_CONNECTION")
 	if _leaderboard_section != null:
 		_leaderboard_section.visible = false
-	_set_race_state(RaceState.FINISHED)
+	_set_race_state(RaceState.FINISHED, false)
 
 
 func _show_menu(next_screen: MenuScreen, preserve_selection: bool = false) -> void:
@@ -1161,9 +1180,15 @@ func _refresh_localized_ui() -> void:
 	if _player_two_finish_banner != null and _player_two_finish_banner.visible and _finish_banner_places.has(2):
 		_update_finish_banner_text(_player_two_finish_banner, int(_finish_banner_places[2]), float(_finish_banner_times[2]))
 
-	if _finish_status_label.visible and _session_mode == SessionMode.LOCAL and _player_finish_times.size() == 1:
+	if _finish_status_label.visible and _player_finish_times.size() == 1:
 		var finished_player := int(_player_finish_times.keys()[0])
-		_finish_status_label.text = tr("HUD_PLAYER_FINISHED_WAIT") % finished_player
+		if _session_mode == SessionMode.LOCAL:
+			_finish_status_label.text = tr("HUD_PLAYER_FINISHED_WAIT") % finished_player
+		elif _session_mode == SessionMode.ONLINE and _online_match != null:
+			if finished_player == _online_match.player_slot:
+				_finish_status_label.text = tr("HUD_YOU_FINISHED_WAIT")
+			else:
+				_finish_status_label.text = tr("HUD_OPPONENT_FINISHED_GO")
 
 
 func _get_player_world(player_number: int) -> PlayerWorld:
@@ -1284,9 +1309,14 @@ func _update_placement_summary(p1_name: String, p2_name: String) -> void:
 
 
 func _update_timer_labels() -> void:
-	_player_one_timer_label.text = tr("HUD_TIME") % _format_time(_time_for_player(1))
+	var top_slot := 1
+	var bottom_slot := 2
+	if _session_mode == SessionMode.ONLINE and _online_match != null and _online_match.player_slot in [1, 2]:
+		top_slot = _online_match.player_slot
+		bottom_slot = 2 if top_slot == 1 else 1
+	_player_one_timer_label.text = tr("HUD_TIME") % _format_time(_time_for_player(top_slot))
 	if _session_mode != SessionMode.SINGLEPLAYER:
-		_player_two_timer_label.text = tr("HUD_TIME") % _format_time(_time_for_player(2))
+		_player_two_timer_label.text = tr("HUD_TIME") % _format_time(_time_for_player(bottom_slot))
 
 
 func _time_for_player(player_number: int) -> float:
@@ -1446,4 +1476,13 @@ func _is_username_input_capturing(event: InputEvent) -> bool:
 		if key_event.keycode == KEY_ESCAPE:
 			return false
 		return true
+	return false
+
+
+func _is_submit_confirm_event(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		var key_event := event as InputEventKey
+		return key_event.pressed and not key_event.echo and (key_event.keycode == KEY_ENTER or key_event.keycode == KEY_KP_ENTER)
+	if event is InputEventAction:
+		return event.is_action_pressed(&"ui_accept")
 	return false
