@@ -80,6 +80,19 @@
 ./scripts/build_web.sh
 ```
 
+### Credits & Licenses
+
+Original source code and custom assets in this repository are licensed under the BSD 3-Clause License ([LICENSE](LICENSE)). Third-party assets and libraries remain under their respective licenses and terms:
+
+* **Sound Effects:** Additional sound effects obtained from [freesfx.co.uk](https://www.freesfx.co.uk)
+* **Fonts:**
+  * *RuneScape UF* by nayfan ([FontStruct](https://fontstruct.com/fontstructions/show/292878)) - [CC BY-ND 3.0](https://creativecommons.org/licenses/by-nd/3.0/)
+  * *KiwiSoda* by jeti ([Font End Dev](https://fontenddev.com/fonts/kiwi-soda/)) - [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  * *Outfit* by The Outfit Project Authors (bundled with GD-Sync) - [SIL OFL 1.1](https://scripts.sil.org/OFL)
+* **Tileset:** *Cavernas / Caves of Gallet* by Adam Saltsman ([itch.io](https://adamatomic.itch.io/cavernas)) - Public Domain (CC0)
+* **Multiplayer:** [GD-Sync](https://www.gd-sync.com/) (`addons/GD-Sync/LICENSE`, Copyright © 2023-present GD-Sync)
+* **Engine & Default Icon:** Built with [Godot Engine](https://godotengine.org/license/) (MIT License); default Godot icon (`icon.svg`) by Andrea Calabró ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
+
 ---
 
 ## Polski
@@ -155,3 +168,16 @@
 # Eksport wersji Web (build/web/index.html)
 ./scripts/build_web.sh
 ```
+
+### Autorzy i licencje
+
+Oryginalny kod źródłowy oraz autorskie zasoby projektu są udostępniane na licencji BSD 3-Clause ([LICENSE](LICENSE)). Zasoby i biblioteki zewnętrzne podlegają własnym licencjom i warunkom użycia:
+
+* **Efekty dźwiękowe:** Dodatkowe efekty dźwiękowe pochodzą z [freesfx.co.uk](https://www.freesfx.co.uk)
+* **Czcionki:**
+  * *RuneScape UF* - autor: nayfan ([FontStruct](https://fontstruct.com/fontstructions/show/292878)), licencja [CC BY-ND 3.0](https://creativecommons.org/licenses/by-nd/3.0/)
+  * *KiwiSoda* - autor: jeti ([Font End Dev](https://fontenddev.com/fonts/kiwi-soda/)), licencja [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  * *Outfit* - The Outfit Project Authors (dołączona do GD-Sync), licencja [SIL OFL 1.1](https://scripts.sil.org/OFL)
+* **Tileset:** *Cavernas / Caves of Gallet* - autor: Adam Saltsman ([itch.io](https://adamatomic.itch.io/cavernas)), domena publiczna (CC0)
+* **Tryb sieciowy:** [GD-Sync](https://www.gd-sync.com/) (`addons/GD-Sync/LICENSE`, Copyright © 2023-present GD-Sync)
+* **Silnik i domyślna ikona:** Gra stworzona w [Godot Engine](https://godotengine.org/license/) (licencja MIT); domyślna ikona Godot (`icon.svg`) - autor: Andrea Calabró, licencja [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
